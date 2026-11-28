@@ -12,8 +12,12 @@ transaction as your data, in your own database. What's left before 1.0 is making
   for workers that could leave run slots idle during a backlog.
 - **1.0.0-rc3**: a worker gate (`WithWorkerGate<T>()`), so that the app decides at run time whether a node's
   workers may claim jobs, e.g. a machine marked inactive in its database.
-- **1.0.0-rc4**, now: rolling deployments (a node puts back the jobs it doesn't have yet, for a newer node to run),
+- **1.0.0-rc4**: rolling deployments (a node puts back the jobs it doesn't have yet, for a newer node to run),
   and a dashboard for large tables: one queue or a period at a time, paged from the last row seen, and a search.
+- **1.0.0-rc5**: the dashboard's filters in the URL, and job methods that gained a parameter with a default still
+  run the jobs stored before it.
+- **1.0.0-rc6**, now: .NET 11 with EF Core 11, and a notifier (`XactJobsNotifier`) that wakes the workers, also in
+  other processes through your own channel, in place of `QuickPoll`. Saves outside a transaction throw by default.
 - **1.0.0**: once the release candidate has had real use.
 
 ## After 1.0

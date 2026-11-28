@@ -20,26 +20,6 @@ XactJobs.IXactJobsWorkerGate
 XactJobs.IXactJobsWorkerGate.CanClaimAsync(string! queueName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 XactJobs.QueueNames
 XactJobs.QueueNames.QueueNames() -> void
-XactJobs.QuickPoll<TDbContext>
-XactJobs.QuickPoll<TDbContext>.CommitAndNotify() -> void
-XactJobs.QuickPoll<TDbContext>.CommitAndNotifyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-XactJobs.QuickPoll<TDbContext>.DbContext.get -> TDbContext!
-XactJobs.QuickPoll<TDbContext>.JobBatch() -> XactJobs.XactJobBatch!
-XactJobs.QuickPoll<TDbContext>.JobEnqueue(System.Linq.Expressions.Expression<System.Action!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
-XactJobs.QuickPoll<TDbContext>.JobEnqueue(System.Linq.Expressions.Expression<System.Func<System.Threading.Tasks.Task!>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
-XactJobs.QuickPoll<TDbContext>.JobEnqueue<T>(System.Linq.Expressions.Expression<System.Action<T>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
-XactJobs.QuickPoll<TDbContext>.JobEnqueue<T>(System.Linq.Expressions.Expression<System.Func<T, System.Threading.Tasks.Task!>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
-XactJobs.QuickPoll<TDbContext>.Notify(params string![]! queueNames) -> void
-XactJobs.QuickPoll<TDbContext>.QuickPoll(TDbContext! dbContext, XactJobs.QuickPollChannels! quickPollChannels) -> void
-XactJobs.QuickPoll<TDbContext>.SaveChangesAndNotify() -> void
-XactJobs.QuickPoll<TDbContext>.SaveChangesAndNotifyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
-XactJobs.QuickPollChannel
-XactJobs.QuickPollChannel.QuickPollChannel(int capacity) -> void
-XactJobs.QuickPollChannels
-XactJobs.QuickPollChannels.QuickPollChannels(System.Collections.Generic.Dictionary<string!, XactJobs.QuickPollChannel!>! channels) -> void
-XactJobs.QuickPollChannels.TryGetChannel(string! queue, out XactJobs.QuickPollChannel? channel) -> bool
-XactJobs.QuickPollChannels.TryNotify(string! queue) -> bool
-XactJobs.QuickPollChannels.TryNotifyContinuationsReady(string! queue) -> bool
 XactJobs.XactCronSchedule
 XactJobs.XactCronSchedule.CronExpression.get -> string!
 XactJobs.XactCronSchedule.Equals(XactJobs.XactCronSchedule other) -> bool
@@ -181,6 +161,13 @@ XactJobs.XactJobStatus.Completed = 1 -> XactJobs.XactJobStatus
 XactJobs.XactJobStatus.Failed = 2 -> XactJobs.XactJobStatus
 XactJobs.XactJobStatus.Queued = 0 -> XactJobs.XactJobStatus
 XactJobs.XactJobStatus.Skipped = 4 -> XactJobs.XactJobStatus
+XactJobs.XactJobsNotificationListener
+XactJobs.XactJobsNotificationListener.WakeLocalWorkers(string? queue = null) -> void
+XactJobs.XactJobsNotificationListener.XactJobsNotificationListener(System.IServiceProvider! services) -> void
+XactJobs.XactJobsNotifier
+XactJobs.XactJobsNotifier.NotifyAsync(System.Collections.Generic.IEnumerable<string!>! queues, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+XactJobs.XactJobsNotifier.NotifyAsync(string? queue = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+XactJobs.XactJobsNotifier.XactJobsNotifier(System.IServiceProvider! services) -> void
 XactJobs.XactJobsOptions<TDbContext>
 XactJobs.XactJobsOptions<TDbContext>.HistoryRetentionPeriodInDays.get -> int?
 XactJobs.XactJobsOptions<TDbContext>.HistoryRetentionPeriodInDays.set -> void
@@ -192,6 +179,10 @@ XactJobs.XactJobsOptions<TDbContext>.JobFilters.get -> System.Collections.Generi
 XactJobs.XactJobsOptions<TDbContext>.JobFilters.set -> void
 XactJobs.XactJobsOptions<TDbContext>.JobTagsInMetrics.get -> bool
 XactJobs.XactJobsOptions<TDbContext>.JobTagsInMetrics.set -> void
+XactJobs.XactJobsOptions<TDbContext>.NotificationListeners.get -> System.Collections.Generic.List<System.Type!>!
+XactJobs.XactJobsOptions<TDbContext>.NotificationListeners.set -> void
+XactJobs.XactJobsOptions<TDbContext>.Notifier.get -> System.Type?
+XactJobs.XactJobsOptions<TDbContext>.Notifier.set -> void
 XactJobs.XactJobsOptions<TDbContext>.PeriodicJobAssemblies.get -> System.Collections.Generic.List<System.Reflection.Assembly!>!
 XactJobs.XactJobsOptions<TDbContext>.PeriodicJobAssemblies.set -> void
 XactJobs.XactJobsOptions<TDbContext>.PeriodicJobReconciliationIntervalInSeconds.get -> int
@@ -230,6 +221,8 @@ XactJobs.XactJobsOptionsBuilder<TDbContext>.WithJobFailureHandler<THandler>() ->
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithJobFilter<TFilter>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithJobTagsInMetrics(bool enabled = true) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithLongRunningQueue(System.Action<XactJobs.XactJobsQueueOptionsBuilder<TDbContext!>!>? configureAction = null) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
+XactJobs.XactJobsOptionsBuilder<TDbContext>.WithNotificationListener<TListener>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
+XactJobs.XactJobsOptionsBuilder<TDbContext>.WithNotifier<TNotifier>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithPeriodicJobReconciliationInterval(int intervalInSeconds) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithPeriodicJobsFromAssembly(System.Reflection.Assembly! assembly) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithPeriodicJobsFromAssemblyOf<T>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
@@ -331,4 +324,5 @@ static XactJobs.XactCronSchedule.operator !=(XactJobs.XactCronSchedule left, Xac
 static XactJobs.XactCronSchedule.operator ==(XactJobs.XactCronSchedule left, XactJobs.XactCronSchedule right) -> bool
 static XactJobs.XactJobHistory.CreateFromJob(XactJobs.XactJob! job, System.DateTime processedAt, XactJobs.XactJobStatus status, int errorCount, System.Exception? ex) -> XactJobs.XactJobHistory!
 static readonly XactJobs.XactJobBase.AwaitingBatchScheduledAt -> System.DateTime
+virtual XactJobs.XactJobsNotifier.NotifyOtherProcessesAsync(string! queue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 ~override XactJobs.XactCronSchedule.Equals(object obj) -> bool
