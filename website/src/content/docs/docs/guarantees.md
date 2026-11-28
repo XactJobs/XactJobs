@@ -29,16 +29,19 @@ PostgreSQL 16, 17 and 18, SQL Server, MySQL (both EF providers), Oracle and SQLi
   to other systems idempotent: see [Idempotent external calls](../idempotent-external-calls/).
 - **Changes saved outside the job's transaction aren't exactly once**: what the job writes outside a transaction it leaves open
   (`SaveChanges`, `ExecuteUpdate`, `ExecuteDelete` or raw SQL without one), what it commits itself, and what it writes through other
-  `DbContext` instances. They're permanent at once, also if the job then fails. The save
-  check warns about the first kind ([the save check](../unit-of-work/#the-save-check)). Shown by
+  `DbContext` instances. They're permanent at once, also if the job then fails. By default,
+  `SaveChanges` without a transaction throws ([the save check](../unit-of-work/#the-save-check)). Shown by
   [`JobThatLostItsRow_KeepsWritesItSavedWithoutATransaction`][postgres-transactions].
 - **A commit whose connection fails has an unknown outcome**, for any database client. If it committed, the worker finds the job's row gone
   and logs a warning; if it didn't, the job runs again. Its database changes are still once, its other effects maybe twice.
 - **No order between jobs.** Workers claim the oldest due jobs first, but run them in parallel, on many nodes: a job can finish before an
   older one, and a failed job's retry comes after the jobs behind it. For an order, use [continuations](../batches-and-continuations/).
-- **Not to the second.** A job runs at the first poll after its time (`WithPollingInterval`, 6 s by default), or right away with
-  [QuickPoll](../queues-and-polling/#quickpoll) in the same process. Whether a job is due, and whether a lease has expired, is decided by
-  the database's clock; scheduled and retry times come from the application's clock. Keep the clocks in sync (NTP).
+- **Not to the second.** A job runs at the first poll after its time. A due job waits at most the polling interval divided by the queue's
+  workers (6 s / 2 workers = 3 s by default), while they have free slots; more replicas usually shorten the wait, but don't guarantee it
+  (see [Polling](../queues-and-polling/#polling)). [`NotifyAsync`](../queues-and-polling/#waking-the-workers) after the commit starts it
+  right away in the same process, and with a [listener](../queues-and-polling/#low-latency-across-processes) in others too; a lost
+  notification only costs latency. Whether a job is due, and whether a lease has expired, is decided by the database's clock; scheduled
+  and retry times come from the application's clock. Keep the clocks in sync (NTP).
 - **Missed periodic runs aren't caught up.** After downtime, a periodic job's overdue run runs once, and the next one is scheduled from
   then: the times in between are skipped. There are no misfire policies.
 - **The history is kept until you delete it.** With `WithHistoryRetentionPeriodInDays`, older rows are deleted every hour.

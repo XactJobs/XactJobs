@@ -35,7 +35,7 @@ public sealed class SaveCheckScenarios(Action<DbContextOptionsBuilder> configure
     /// </summary>
     public async Task SaveWithoutTransaction_Warns_OncePerJobMethod()
     {
-        var host = CreateHost();
+        var host = CreateHost(options => options.WithSaveOutsideTransaction(XactJobSaveCheck.Warn));
 
         await EnqueueAsync(host, db => db.JobEnqueue<SaveCheckJob>(x => x.SaveWithoutTransactionAsync("first", CancellationToken.None)));
 
@@ -62,7 +62,7 @@ public sealed class SaveCheckScenarios(Action<DbContextOptionsBuilder> configure
 
     public async Task SaveInsideTheJobsOwnTransaction_DoesntWarn()
     {
-        var host = CreateHost();
+        var host = CreateHost(options => options.WithSaveOutsideTransaction(XactJobSaveCheck.Warn));
 
         await EnqueueAsync(host, db => db.JobEnqueue<SaveCheckJob>(x => x.SaveInOwnTransactionAsync("own-transaction", CancellationToken.None)));
 
@@ -79,7 +79,7 @@ public sealed class SaveCheckScenarios(Action<DbContextOptionsBuilder> configure
     /// </summary>
     public async Task JobThatDoesntSave_DoesntWarn()
     {
-        var host = CreateHost();
+        var host = CreateHost(options => options.WithSaveOutsideTransaction(XactJobSaveCheck.Warn));
 
         await EnqueueAsync(host, db => db.JobEnqueue<SaveCheckJob>(x => x.LeaveToTheWorker("left-to-the-worker")));
 
@@ -115,11 +115,13 @@ public sealed class SaveCheckScenarios(Action<DbContextOptionsBuilder> configure
     }
 
     /// <summary>
-    /// In Throw mode, the save outside a transaction doesn't happen: the job fails with the error in the history, and is retried.
+    /// In Throw mode, the default, the save outside a transaction doesn't happen: the job fails with the error in the history, and is
+    /// retried.
     /// </summary>
     public async Task ThrowMode_SaveWithoutTransaction_Fails_AndIsRetried()
     {
-        var host = CreateHost(options => options.WithSaveOutsideTransaction(XactJobSaveCheck.Throw));
+        // without WithSaveOutsideTransaction: Throw is the default
+        var host = CreateHost();
 
         await EnqueueAsync(host, db => db.JobEnqueue<SaveCheckJob>(x => x.SaveWithoutTransactionAsync("throw-mode", CancellationToken.None)));
 

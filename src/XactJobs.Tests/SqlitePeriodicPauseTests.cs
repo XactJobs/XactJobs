@@ -37,7 +37,8 @@ public class SqlitePeriodicPauseTests : IAsyncLifetime
 
         builder.Services.AddXactJobs<TestDbContext>(options =>
         {
-            options.WithWorkerCount(1).WithPollingInterval(1);
+            // some of the jobs save on their own, without a transaction, on purpose (the default, Throw, would fail them)
+            options.WithWorkerCount(1).WithPollingInterval(1).WithSaveOutsideTransaction(XactJobSaveCheck.Ignore);
         });
 
         builder.Services.AddScoped<PausingJob>();

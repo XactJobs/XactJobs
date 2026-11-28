@@ -26,16 +26,16 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
     public const int MaxChartIntervals = 200;
 
     private readonly TDbContext db;
-    private readonly QuickPollChannels? quickPollChannels;
+    private readonly XactJobsNotifier? notifier;
     private readonly XactJobsOptions<TDbContext>? jobsOptions;
 
-    /// <param name="quickPollChannels">Registered by AddXactJobs. Without it (no workers in this process),
-    /// a job made due by the dashboard starts on the next poll.</param>
+    /// <param name="notifier">Registered by AddXactJobs: wakes the workers of a job the dashboard made due (and, with a subclass
+    /// that signals other processes, theirs). Without it, such a job starts on the next poll.</param>
     /// <param name="jobsOptions">Registered by AddXactJobs, for the configured queues.</param>
-    public XactJobsUIService(TDbContext dbContext, QuickPollChannels? quickPollChannels = null, XactJobsOptions<TDbContext>? jobsOptions = null)
+    public XactJobsUIService(TDbContext dbContext, XactJobsNotifier? notifier = null, XactJobsOptions<TDbContext>? jobsOptions = null)
     {
         db = dbContext;
-        this.quickPollChannels = quickPollChannels;
+        this.notifier = notifier;
         this.jobsOptions = jobsOptions;
     }
 
@@ -373,7 +373,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
 
         await db.SaveChangesAsync(ct);
 
-        NotifyQueue(newJob.Queue);
+        await NotifyQueueAsync(newJob.Queue, ct);
 
         return ActionResultDto.Done($"Job #{historyId} enqueued again as job #{newJob.Id}.");
     }
@@ -512,7 +512,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
             return ActionResultDto.Conflict($"Periodic job '{id}' got a pending run at the same time. Trigger it again to run it now.");
         }
 
-        NotifyQueue(job.Queue);
+        await NotifyQueueAsync(job.Queue, ct);
 
         return ActionResultDto.Done($"Periodic job '{id}' triggered as job #{job.Id}.");
     }
@@ -564,7 +564,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
 
         if (job.ScheduledAt <= DateTime.UtcNow)
         {
-            NotifyQueue(job.Queue);
+            await NotifyQueueAsync(job.Queue, ct);
 
             return ActionResultDto.Done($"{subject} is already due, it starts as soon as a worker is free.");
         }
@@ -574,7 +574,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
             return ActionResultDto.Conflict($"{subject} started running or finished meanwhile.");
         }
 
-        NotifyQueue(job.Queue);
+        await NotifyQueueAsync(job.Queue, ct);
 
         return ActionResultDto.Done($"{subject} runs now.");
     }
@@ -967,7 +967,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
     /// </summary>
     private async Task StartContinuationsIfBatchFinishedAsync(Guid batchId, CancellationToken ct)
     {
-        if (quickPollChannels == null) return;
+        if (notifier?.Channels == null) return;
 
         var jobs = db.Set<XactJob>();
         var awaiting = XactJobBase.AwaitingBatchScheduledAt;
@@ -984,7 +984,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
 
         foreach (var queue in queues)
         {
-            quickPollChannels.TryNotifyContinuationsReady(queue);
+            notifier.WakeLocalWorkersForContinuations(queue);
         }
     }
 
@@ -1037,9 +1037,10 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
         return jobs.Where(j => j.Queue == key.Queue && j.ScheduledAt == key.ScheduledAt && j.Id == key.Id);
     }
 
-    private void NotifyQueue(string queue)
+    // best effort, never throws (the notifier logs a failure to signal other processes)
+    private ValueTask NotifyQueueAsync(string queue, CancellationToken ct)
     {
-        quickPollChannels?.TryNotify(queue);
+        return notifier?.NotifyAsync(queue, ct) ?? default;
     }
 
     private static bool IsLeased(XactJob job, DateTime now)

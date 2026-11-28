@@ -317,7 +317,7 @@ public class SqliteConcurrentPollingTests : IAsyncLifetime
     private Task<int> CountLeasedAsync() => WithDbAsync(db => db.Jobs.CountAsync(j => j.PeriodicJobId == null && j.Leaser != null));
 
     [Fact]
-    public async Task QuickPoll_WakesAnIdleWorker()
+    public async Task Notification_WakesAnIdleWorker()
     {
         await CreateHostAsync(capacity: 2, pollingInterval: 300);
 
@@ -325,14 +325,14 @@ public class SqliteConcurrentPollingTests : IAsyncLifetime
 
         using (var scope = _host.Services.CreateScope())
         {
-            var quickPoll = scope.ServiceProvider.GetRequiredService<QuickPoll<TestDbContext>>();
+            var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
 
             // already due, so that it doesn't depend on the clocks of the app and the database
-            quickPoll.DbContext.JobScheduleAt<PollingJob>(x => x.Quick(), DateTime.UtcNow.AddMinutes(-1));
+            db.JobScheduleAt<PollingJob>(x => x.Quick(), DateTime.UtcNow.AddMinutes(-1));
 
-            await quickPoll.DbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
 
-            quickPoll.Notify(QueueNames.Default);
+            await scope.ServiceProvider.GetRequiredService<XactJobsNotifier>().NotifyAsync(QueueNames.Default);
         }
 
         await WaitForAsync(() => Task.FromResult(_state.QuickCount == 1), "the job to run");

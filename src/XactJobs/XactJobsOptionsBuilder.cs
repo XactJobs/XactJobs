@@ -144,7 +144,7 @@ namespace XactJobs
 
         /// <summary>
         /// What the worker does when a job calls <c>SaveChanges</c> on its scoped <typeparamref name="TDbContext"/> outside a transaction:
-        /// warn (the default), throw, or ignore it. Applies to all the queues.
+        /// throw (the default, so nothing is saved and the job is retried), warn, or ignore it. Applies to all the queues.
         /// </summary>
         public XactJobsOptionsBuilder<TDbContext> WithSaveOutsideTransaction(XactJobSaveCheck check)
         {
@@ -213,6 +213,35 @@ namespace XactJobs
         public XactJobsOptionsBuilder<TDbContext> WithWorkerGate<TGate>() where TGate : class, IXactJobsWorkerGate
         {
             Options.WorkerGate = typeof(TGate);
+            return this;
+        }
+
+        /// <summary>
+        /// Registers <typeparamref name="TNotifier"/> as the <see cref="XactJobsNotifier"/>: e.g. a subclass whose
+        /// <c>NotifyOtherProcessesAsync</c> also signals other processes. It's a singleton, resolved both as
+        /// <see cref="XactJobsNotifier"/> and as <typeparamref name="TNotifier"/>, the same instance. Don't also register it yourself.
+        /// <para>
+        /// The registrations are added only if they're missing: if the app registered an <see cref="XactJobsNotifier"/> before the
+        /// XactJobs services are added, that one is used, and <typeparamref name="TNotifier"/> is only resolved by its own type.
+        /// </para>
+        /// </summary>
+        public XactJobsOptionsBuilder<TDbContext> WithNotifier<TNotifier>() where TNotifier : XactJobsNotifier
+        {
+            Options.Notifier = typeof(TNotifier);
+            return this;
+        }
+
+        /// <summary>
+        /// Registers <typeparamref name="TListener"/> as a hosted service: it receives the signals of other processes, and wakes this
+        /// process's workers (see <see cref="XactJobsNotificationListener"/>).
+        /// </summary>
+        public XactJobsOptionsBuilder<TDbContext> WithNotificationListener<TListener>() where TListener : XactJobsNotificationListener
+        {
+            if (!Options.NotificationListeners.Contains(typeof(TListener)))
+            {
+                Options.NotificationListeners.Add(typeof(TListener));
+            }
+
             return this;
         }
 

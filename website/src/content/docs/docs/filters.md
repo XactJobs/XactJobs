@@ -47,7 +47,7 @@ DbContext (`DbContext`), its [`XactJobContext`](../jobs/#xactjobcontext) (`JobCo
 A filter runs inside the job's [unit of work](../unit-of-work/):
 
 - Changes it makes through the scoped DbContext are saved with the job's, in the transaction that completes it, and its own
-  `SaveChanges` is checked like the job's (see [the save check](../unit-of-work/#the-save-check)): a warning names the job's method.
+  `SaveChanges` is checked like the job's (see [the save check](../unit-of-work/#the-save-check)): the error or warning names the job's method.
 - An exception it throws is the job's failure, and is retried like one.
 - It can catch the job's exception, e.g. to throw `XactJobCancelException` instead, so that the job isn't retried. It can't swallow it: if
   the job threw, the attempt fails with the job's exception also when the filter returns, because the job's changes, maybe half done,

@@ -59,6 +59,13 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:XactJobs.UI.Services.XactJobsUIService`1.#ctor(`0,XactJobs.QuickPollChannels,XactJobs.XactJobsOptions{`0})</Target>
+    <Left>lib/net10.0/XactJobs.UI.dll</Left>
+    <Right>lib/net10.0/XactJobs.UI.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:XactJobs.UI.Services.XactJobsUIService`1.GetBatchesAsync(XactJobs.UI.Services.Models.BatchState,System.Int32,System.Int32,System.Threading.CancellationToken)</Target>
     <Left>lib/net10.0/XactJobs.UI.dll</Left>
     <Right>lib/net10.0/XactJobs.UI.dll</Right>
@@ -143,6 +150,13 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:XactJobs.UI.Services.XactJobsUIService`1.#ctor(`0,XactJobs.QuickPollChannels,XactJobs.XactJobsOptions{`0})</Target>
+    <Left>lib/net8.0/XactJobs.UI.dll</Left>
+    <Right>lib/net8.0/XactJobs.UI.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:XactJobs.UI.Services.XactJobsUIService`1.GetBatchesAsync(XactJobs.UI.Services.Models.BatchState,System.Int32,System.Int32,System.Threading.CancellationToken)</Target>
     <Left>lib/net8.0/XactJobs.UI.dll</Left>
     <Right>lib/net8.0/XactJobs.UI.dll</Right>
@@ -221,6 +235,13 @@
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:XactJobs.UI.Services.IXactJobsUIService.GetScheduledJobsAsync(System.Int32,System.Int32,System.String,System.Threading.CancellationToken)</Target>
+    <Left>lib/net9.0/XactJobs.UI.dll</Left>
+    <Right>lib/net9.0/XactJobs.UI.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:XactJobs.UI.Services.XactJobsUIService`1.#ctor(`0,XactJobs.QuickPollChannels,XactJobs.XactJobsOptions{`0})</Target>
     <Left>lib/net9.0/XactJobs.UI.dll</Left>
     <Right>lib/net9.0/XactJobs.UI.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

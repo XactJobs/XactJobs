@@ -45,17 +45,11 @@ namespace XactJobs.DependencyInjection
         {
             try
             {
-                for (var i = 0; i < _options.WorkerCount; i++)
-                {
-                    StartRunner(QueueNames.Default, i, _options, stoppingToken);
-                }
+                StartRunners(QueueNames.Default, _options, stoppingToken);
 
                 foreach (var (queueName, queueOptions) in _options.IsolatedQueues)
                 {
-                    for (var i = 0; i < queueOptions.WorkerCount; i++)
-                    {
-                        StartRunner(queueName, i, queueOptions, stoppingToken);
-                    }
+                    StartRunners(queueName, queueOptions, stoppingToken);
                 }
 
                 await Task.WhenAll(_runnerTasks)
@@ -72,7 +66,15 @@ namespace XactJobs.DependencyInjection
             _runnerTasks.Clear();
         }
 
-        private void StartRunner(string queueName, int runnerIndex, XactJobsOptionsBase<TDbContext> options, CancellationToken stoppingToken)
+        private void StartRunners(string queueName, XactJobsOptionsBase<TDbContext> options, CancellationToken stoppingToken)
+        {
+            foreach (var initialDelayMs in GetInitialDelaysMs(options.PollingIntervalInSeconds, options.WorkerCount, Random.Shared))
+            {
+                StartRunner(queueName, initialDelayMs, options, stoppingToken);
+            }
+        }
+
+        private void StartRunner(string queueName, int initialDelayMs, XactJobsOptionsBase<TDbContext> options, CancellationToken stoppingToken)
         {
             try
             {
@@ -88,8 +90,6 @@ namespace XactJobs.DependencyInjection
 
                 var runner = new XactJobRunner<TDbContext>(queueName, quickPollChannel, _quickPollChannels, options, _saveChecker, _hooks, _gate, TimeSpan.FromHours(_options.UnresolvedJobGracePeriodInHours), _metrics, _scopeFactory, runnerLogger);
 
-                var initialDelayMs = GetDelayStepMs(options) * runnerIndex;
-
                 _runnerTasks.Add(runner.ExecuteAsync(stoppingToken, initialDelayMs));
             }
             catch (Exception ex)
@@ -98,9 +98,19 @@ namespace XactJobs.DependencyInjection
             }
         }
 
-        private static int GetDelayStepMs(XactJobsOptionsBase<TDbContext> options)
+        /// <summary>
+        /// The initial delays of a queue's workers: one step (the polling interval divided by the workers) apart, so they take turns, after
+        /// one random offset in [0, step) for the whole queue, so that processes started at the same moment (e.g. the replicas of a
+        /// deployment) don't poll in lockstep.
+        /// </summary>
+        internal static int[] GetInitialDelaysMs(int pollingIntervalInSeconds, int workerCount, Random random)
         {
-            return options.WorkerCount > 0 ? options.PollingIntervalInSeconds * 1000 / options.WorkerCount : 0;
+            if (workerCount <= 0) return [];
+
+            var stepMs = pollingIntervalInSeconds * 1000 / workerCount;
+            var offsetMs = stepMs > 0 ? random.Next(stepMs) : 0;
+
+            return [.. Enumerable.Range(0, workerCount).Select(i => offsetMs + stepMs * i)];
         }
     }
 }

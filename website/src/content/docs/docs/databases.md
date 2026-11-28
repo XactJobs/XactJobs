@@ -97,7 +97,8 @@ plan from when the table was nearly empty.
 On SQLite the primary key of the job table is only the id, so picking up jobs uses an index on the queue and the scheduled time. Without it,
 every poll would read and sort the whole job table. The install script creates it; for an existing installation, the v0.3.0 script adds it.
 
-A job enqueued with [QuickPoll](../queues-and-polling/#quickpoll) within the same millisecond as the poll can wait for the next regular poll.
+A job enqueued to run now and [notified](../queues-and-polling/#waking-the-workers) within the same millisecond as the poll can wait for
+the next regular poll.
 
 ## Several apps in one database
 

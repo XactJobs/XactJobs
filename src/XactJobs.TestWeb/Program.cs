@@ -44,10 +44,14 @@ using (var scope = app.Services.CreateScope())
 // Map a simple endpoint to enqueue test jobs
 app.MapGet("/", () => Results.Redirect("/xactjobs"));
 
-app.MapGet("/enqueue/quick", (AppDbContext db) =>
+app.MapGet("/enqueue/quick", async (AppDbContext db, XactJobsNotifier notifier) =>
 {
     db.JobEnqueue<SampleJobs>(x => x.QuickJob());
-    db.SaveChanges();
+    await db.SaveChangesAsync();
+
+    // after the commit: wakes the default queue's workers, so the job starts now instead of at the next poll
+    await notifier.NotifyAsync();
+
     return Results.Ok("Quick job enqueued!");
 });
 

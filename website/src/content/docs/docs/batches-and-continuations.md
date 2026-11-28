@@ -79,8 +79,8 @@ A batch id that doesn't exist is a finished batch without jobs, so its continuat
   per polling interval. The check is one query, which looks at every continuation of the queue that's still waiting, so keep it in mind
   with many thousands of them.
 - A continuation that waits for its batch is stored with the scheduled time 9999-12-31, so the poll for due jobs never reaches it.
-- With [QuickPoll](../queues-and-polling/#quickpoll), `JobBatch()` registers the jobs of the batch for the notification. Their
-  continuations don't need it.
+- To start the jobs of a batch right away, call [`NotifyAsync`](../queues-and-polling/#waking-the-workers) after the commit, with their
+  queues. Their continuations don't need it.
 - The history cleanup, if you turn it on (see [Configuration](../configuration/)), keeps the history of the batches that continuations
   still wait for, since it tells if their jobs failed.
 

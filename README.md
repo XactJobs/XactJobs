@@ -48,7 +48,7 @@ XactJobs was started in 2025, and written without AI. Newer releases are develop
 
 ### Fire and Forget Jobs
 Fire-and-forget jobs are executed once by a background worker, in its next poll. Each worker polls every 6 seconds by default (`WithPollingInterval`),
-and the workers of a queue take turns, so with the default 2 workers the queue is polled every 3 seconds. [QuickPoll](#quickpoll) runs a job right away.
+and the workers of a queue take turns, so with the default 2 workers the queue is polled every 3 seconds. [A notification](#waking-the-workers) after the commit runs a job right away.
 
 ```csharp
 // ... other business logic
@@ -305,7 +305,7 @@ A batch id that doesn't exist is a finished batch without jobs, so its continuat
   and the continuations start as soon as a worker is free. Besides that, each worker checks for continuations of finished batches once per polling interval.
   The check is one query, which looks at every continuation of the queue that's still waiting, so keep it in mind with many thousands of them.
 - A continuation that waits for its batch is stored with the scheduled time 9999-12-31, so the poll for due jobs never reaches it.
-- With QuickPoll, `JobBatch()` registers the jobs of the batch for the notification. Their continuations don't need it.
+- To start the jobs of a batch right away, call [`NotifyAsync`](#waking-the-workers) after the commit, with their queues. Their continuations don't need it.
 - The history cleanup, if you turn it on (see [Configuration](#configuration)), keeps the history of the batches that continuations still wait for, since it tells if their jobs failed.
 
 ### Transactions
@@ -336,39 +336,42 @@ dbContext.SaveChanges();
 A queue's jobs only run on its workers, so each queue needs them in the options: `WithPriorityQueue()`, `WithLongRunningQueue()`, or
 `WithIsolatedQueue("name")` for a queue of your own (see [Configuration](#configuration)).
 
-### QuickPoll
-QuickPoll can be used if a job should be executed immediately, without waiting for the next poll interval.
-QuickPoll instance is registered as a scoped service so it can be injected in class constructors, just like the DbContext instances.
+### Waking the Workers
+A job enqueued to run now waits for the next poll. To start it right away, call `XactJobsNotifier.NotifyAsync` after the commit: it wakes
+the queue's workers in this process. `XactJobsNotifier` is registered as a singleton by `AddXactJobs`.
 
 ```csharp
-public class YourWorkerOrController
+public class OrdersController(UserDbContext db, XactJobsNotifier notifier) : ControllerBase
 {
-    private readonly QuickPoll<UserDbContext> _quickPoll;
-    private readonly UserDbContext _dbContext;
-
-    public YourWorkerOrController(QuickPoll<UserDbContext> quickPoll)
+    [HttpPost]
+    public async Task<IActionResult> Place(Order order, CancellationToken cancellationToken)
     {
-        _quickPoll = quickPoll;
-        _dbContext = quickPoll.DbContext;
-    }
+        db.Orders.Add(order);
+        db.JobEnqueue<OrderJobs>(x => x.SendConfirmationAsync(order.Id, CancellationToken.None));
 
-    public async Task YourBusinessLogic()
-    {
-        // Your business logic uses _dbContext, as usual.
+        await db.SaveChangesAsync(cancellationToken);
 
-        // Enqueue the job through _quickPoll (instead of DbContext)
-        _quickPoll.JobEnqueue(() => Console.WriteLine("QuickPoll"));
+        // after the commit: the workers can see the job now
+        await notifier.NotifyAsync(cancellationToken: cancellationToken);
 
-        // Save changes through _quickPoll
-        // (this calls DbContext.SaveChanges and notifies the workers)
-        _quickPoll.SaveChangesAndNotify(); 
+        return Ok();
     }
 }
 ```
-This can only work if the workers are running in the same process where the jobs are enqueued (which is the default).
 
-A job enqueued this way is scheduled for the current time of the application. If that's still in the future for the database when
-the worker polls (the clocks differ, or on SQLite within the same millisecond), the job runs at the next regular poll.
+Call it after the commit, however you commit (`SaveChanges`, your transaction's `Commit`, or a completed and disposed `TransactionScope`),
+and only after enqueuing jobs that should run now. `NotifyAsync()` is the default queue, `NotifyAsync(queue)` an isolated one,
+`NotifyAsync(queues)` several. It never throws, and a queue this process doesn't run wakes nothing here.
+
+A notification is only a hint: polling is what guarantees that a job runs. A notification that's lost, or that arrives before the commit
+is visible, only costs latency: the job runs at the next poll. A job enqueued to run now is scheduled for the current time of the
+application; if that's still in the future for the database when the worker polls (the clocks differ, or on SQLite within the same
+millisecond), the job runs at the next regular poll.
+
+Workers in another process (e.g. a separate worker service) don't see these notifications: give the jobs an isolated queue polled every
+second, or override `XactJobsNotifier.NotifyOtherProcessesAsync` to signal them (e.g. through Redis), and receive the signal there with a
+`XactJobsNotificationListener` (`WithNotifier<T>()`, `WithNotificationListener<T>()`). The example, and why XactJobs doesn't use
+PostgreSQL's LISTEN/NOTIFY, are on the website: [Low latency across processes](https://xactjobs.com/docs/queues-and-polling/#low-latency-across-processes).
 
 # Installation
 
@@ -647,7 +650,7 @@ builder.Services.AddXactJobs<UserDbContext>(options =>
         .WithLeaseDuration(120)                     // seconds, extended automatically while a job is running
         .WithShutdownTimeout(10)                    // seconds running jobs get to finish on stop, before they are cancelled
         .WithPeriodicJobReconciliationInterval(300) // seconds between the checks for periodic jobs without a pending run
-        .WithSaveOutsideTransaction(XactJobSaveCheck.Warn); // when a job saves without a transaction: Warn, Throw or Ignore (all the queues)
+        .WithSaveOutsideTransaction(XactJobSaveCheck.Throw); // when a job saves without a transaction: Throw, Warn or Ignore (all the queues)
      // .WithHistoryRetentionPeriodInDays(30)       // deletes the older history every hour (default: the history is kept)
      // .WithJobTagsInMetrics()                     // tags the jobs' metrics with the job's type and method (all the queues)
      // .WithUnresolvedJobGracePeriodInHours(24)    // hours a job this node doesn't have is put back for another node (all the queues)
@@ -791,8 +794,14 @@ without waiting for the next poll. A slow job only occupies its own slot.
 
 If a poll fills the batch there is likely a backlog, so the worker polls again once fewer jobs wait than it can run, instead of once for
 each job that finishes: when the jobs it holds are done, or after a second if some are still running. Otherwise it waits for the polling
-interval or a QuickPoll notification. Polling can stop only if all the slots are occupied, so long-running jobs are best kept in their own
-queue.
+interval or a [notification](#waking-the-workers). Polling can stop only if all the slots are occupied, so long-running jobs are best kept
+in their own queue.
+
+The workers of a queue start at staggered times, one polling interval divided by the workers apart, after a random part of that step, so
+that replicas started at the same moment don't poll in lockstep. A due job waits at most the polling interval divided by the queue's
+workers. More replicas usually shorten the wait, but don't guarantee it. That holds while the workers have free slots and their polls
+succeed (a failed poll waits longer before the next one); a notification less than a second before a worker's regular poll takes its
+place, which can add up to a second.
 
 `WithBatchSize` changes the batch. A larger one means fewer polls, which helps short jobs: on PostgreSQL, 2 workers running 4 no-op jobs at
 a time each drained a backlog about twice as fast with a batch of 100 as with no batch. The cost is that the jobs a worker holds wait for
@@ -813,7 +822,7 @@ public class ActiveNodeGate(NodeState node) : IXactJobsWorkerGate
 builder.Services.AddXactJobs<UserDbContext>(options => options.WithWorkerGate<ActiveNodeGate>());
 ```
 
-Every worker of every queue asks it before each claim, also when woken by QuickPoll or a finished batch. False claims nothing until the next
+Every worker of every queue asks it before each claim, also when woken by a notification or a finished batch. False claims nothing until the next
 poll; the jobs the worker holds or runs finish as usual. An exception counts as false and is logged, and each worker logs when its gate
 closes and opens again. The details are on the website: [Worker gate](https://xactjobs.com/docs/queues-and-polling/#worker-gate).
 
@@ -926,9 +935,9 @@ the other one's delete affects 0 rows, EF throws a concurrency exception, and it
 **This doesn't apply to** changes the job saves without a transaction, or commits itself, because they are already permanent when the job finishes.
 It also doesn't apply to other DbContext instances, or to external side effects like sending emails or calling HTTP APIs. These can happen more than once, so they should be idempotent.
 
-**The worker warns when a job saves without a transaction.** While a job runs, the worker checks the saves on the scoped `TDbContext` it created for the job.
-If the job calls `SaveChanges` without a transaction, the worker logs a warning that names the job, once per job method, and the save goes ahead.
-`WithSaveOutsideTransaction` changes this: with `XactJobSaveCheck.Throw`, `SaveChanges` throws instead, so nothing is saved, and the job fails and is retried as after any other exception.
+**A job can't save without a transaction, by default.** While a job runs, the worker checks the saves on the scoped `TDbContext` it created for the job.
+If the job calls `SaveChanges` without a transaction, `SaveChanges` throws an exception that names the job, so nothing is saved, and the job fails and is retried as after any other exception.
+`WithSaveOutsideTransaction` changes this: with `XactJobSaveCheck.Warn` (the default before 1.0.0), the worker logs a warning instead, once per job method, and the save goes ahead.
 `XactJobSaveCheck.Ignore` turns the check off. Only `SaveChanges` on that `TDbContext` is checked: not other DbContext instances, not `ExecuteUpdate`, `ExecuteDelete`
 or raw SQL, which also run right away without a transaction, and not a transaction the job commits itself.
 

@@ -944,7 +944,8 @@ public abstract class DatabaseIntegrationTests(DatabaseFixture fixture) : IAsync
     [DockerFact]
     public async Task PeriodicJobDeletingItself_CompletesWithHistory_AndDoesNotRunAgain()
     {
-        var host = CreateHost();
+        // the job saves its delete on its own, without a transaction, on purpose (the default, Throw, would fail it)
+        var host = CreateHost(options => options.WithSaveOutsideTransaction(XactJobSaveCheck.Ignore));
 
         var jobId = await WithDbAsync(host, async db =>
         {
