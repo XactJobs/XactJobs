@@ -24,6 +24,8 @@
 		<InternalsVisibleTo Include="XactJobs.Benchmarks" />
 		<!-- the tests check the attributes of methods that can't be periodic jobs, which no assembly scan of theirs may find -->
 		<InternalsVisibleTo Include="XactJobs.Tests" />
+		<!-- the dashboard wakes the workers for the continuations of a batch it finished (the notifier's local-only wake-up) -->
+		<InternalsVisibleTo Include="XactJobs.UI" />
 	</ItemGroup>
 
 	<!-- EF Core 10 only targets net10.0, and EF Core 9 targets net8.0 -->

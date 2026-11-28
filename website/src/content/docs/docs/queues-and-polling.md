@@ -1,6 +1,6 @@
 ---
 title: Queues and polling
-description: Isolated queues with their own workers, how workers poll and pick up batches of jobs, BatchSize, and QuickPoll.
+description: Isolated queues with their own workers, how workers poll and pick up batches of jobs, BatchSize, waking the workers after a commit, and low latency across processes.
 ---
 
 ## Isolated queues
@@ -48,10 +48,18 @@ without waiting for the next poll. A slow job only occupies its own slot.
 
 If a poll fills the batch there is likely a backlog, so the worker polls again once fewer jobs wait than it can run, instead of once for
 each job that finishes: when the jobs it holds are done, or after a second if some are still running. Otherwise it waits for the polling
-interval or a QuickPoll notification. Polling can stop only if all the slots are occupied, so long-running jobs are best kept in their own
-queue.
+interval or a [notification](#waking-the-workers). Polling can stop only if all the slots are occupied, so long-running jobs are best kept
+in their own queue.
 
 The workers of a queue start at staggered times: with 2 workers polling every 6 seconds, the second one starts 3 seconds after the first.
+The first one starts after a random part of those 3 seconds, chosen once per queue and process, so that replicas started at the same moment
+(e.g. by a deployment) don't poll in lockstep.
+
+**A due job waits at most the polling interval divided by the queue's workers** (3 seconds by default). More replicas usually shorten the
+wait, but don't guarantee it: each replica's workers are evenly spaced, but the replicas' polls can fall close together. The bound holds
+while the workers have free slots and their polls succeed: a worker whose slots are all occupied doesn't poll, one whose poll failed waits
+longer before the next (up to 5 intervals), and a closed [worker gate](#worker-gate) claims nothing. A notification less than a second
+before a worker's regular poll takes the place of that poll, which can add up to a second.
 
 While a job runs, its lease is extended automatically, every three quarters of `WithLeaseDuration` (default 120 seconds).
 
@@ -107,49 +115,136 @@ builder.Services.AddXactJobs<UserDbContext>(options => options.WithWorkerGate<Ac
 ```
 
 - It's asked before every claim, by every worker of every queue (`queueName` is `QueueNames.Default` or an isolated queue's name), also
-  when a QuickPoll notification or a finished batch wakes a worker. False claims nothing, and the worker asks again at its next poll.
+  when a [notification](#waking-the-workers) or a finished batch wakes a worker. False claims nothing, and the worker asks again at its next poll.
 - Only claiming stops: the jobs a worker already holds or runs finish, and their leases are extended as usual.
 - An exception counts as false, and is logged as an error. The worker keeps polling.
 - A worker logs when its gate closes, and when it opens again.
 - It's a singleton, registered by `WithWorkerGate` unless the app registered it. Without a gate, the workers always claim, as before.
 
-## QuickPoll
+## Waking the workers
 
-QuickPoll can be used if a job should be executed immediately, without waiting for the next poll interval. `QuickPoll<TDbContext>` is
-registered as a scoped service, so it can be injected in class constructors, just like the DbContext instances.
+A job enqueued to run now waits for the next poll. To start it right away, call `XactJobsNotifier.NotifyAsync` after the commit: it wakes
+the queue's workers in this process. `XactJobsNotifier` is registered as a singleton by `AddXactJobs`.
 
 ```csharp
-public class YourWorkerOrController
+public class OrdersController(UserDbContext db, XactJobsNotifier notifier) : ControllerBase
 {
-    private readonly QuickPoll<UserDbContext> _quickPoll;
-    private readonly UserDbContext _dbContext;
-
-    public YourWorkerOrController(QuickPoll<UserDbContext> quickPoll)
+    [HttpPost]
+    public async Task<IActionResult> Place(Order order, CancellationToken cancellationToken)
     {
-        _quickPoll = quickPoll;
-        _dbContext = quickPoll.DbContext;
-    }
+        db.Orders.Add(order);
+        db.JobEnqueue<OrderJobs>(x => x.SendConfirmationAsync(order.Id, CancellationToken.None));
 
-    public async Task YourBusinessLogic()
-    {
-        // Your business logic uses _dbContext, as usual.
+        await db.SaveChangesAsync(cancellationToken);
 
-        // Enqueue the job through _quickPoll (instead of DbContext)
-        _quickPoll.JobEnqueue(() => Console.WriteLine("QuickPoll"));
+        // after the commit: the workers can see the job now
+        await notifier.NotifyAsync(cancellationToken: cancellationToken);
 
-        // Save changes through _quickPoll
-        // (this calls DbContext.SaveChanges and notifies the workers)
-        _quickPoll.SaveChangesAndNotify();
+        return Ok();
     }
 }
 ```
 
-- `SaveChangesAndNotifyAsync(cancellationToken)` is the async version.
-- Inside a transaction, the workers are notified only when it commits: commit with `CommitAndNotify()` or `CommitAndNotifyAsync(cancellationToken)`.
-- `JobBatch()` on QuickPoll registers the jobs of the batch for the notification.
-- If you save or commit directly through the DbContext, call `Notify()` afterwards.
+- **Call it after the commit**, however you commit: after `SaveChanges`, after your transaction's `Commit`, or after a `TransactionScope`
+  is completed and disposed. Before the commit, the workers can't see the jobs yet.
+- **Call it only after enqueuing jobs that should run now.** A scheduled job, or a transaction that rolled back, gains nothing from it, and
+  each call is a poll.
+- `NotifyAsync()` wakes the default queue, `NotifyAsync(QueueNames.Priority)` an isolated one, and `NotifyAsync(queues)` each distinct
+  queue of a list once. A queue this process doesn't run wakes nothing here.
+- It never throws: see [Low latency across processes](#low-latency-across-processes) for a subclass that signals other processes, whose
+  failures are logged.
+- It also resolves in a process whose queues have no workers (`WithWorkerCount(0)`), where it wakes nothing.
+- A burst needs no grouping: a worker that wakes takes all the pending notifications (up to its batch) and polls once for them.
 
-This can only work if the workers are running in the same process where the jobs are enqueued (which is the default).
+A notification is only a hint: polling is what guarantees that a job runs. A notification that's lost, or that arrives before the commit
+is visible, only costs latency: the job runs at the next poll.
 
-A job enqueued this way is scheduled for the current time of the application. If that's still in the future for the database when the
+A job enqueued to run now is scheduled for the current time of the application. If that's still in the future for the database when the
 worker polls (the clocks differ, or on SQLite within the same millisecond), the job runs at the next regular poll.
+
+## Low latency across processes
+
+**Workers in the same process as the enqueue:** calling `NotifyAsync` after the commit is enough, also with many replicas. Each replica
+wakes its own workers for the jobs it enqueued.
+
+**Workers in a separate process** (e.g. a web app enqueues, a worker service runs the jobs) don't see this process's notifications. Either:
+
+- give the jobs that need it an isolated queue polled every second: `WithIsolatedQueue("fast", q => q.WithPollingInterval(1))` in the
+  worker service. An idle poll is one indexed query; or
+- signal the other processes: a subclass of `XactJobsNotifier` sends the signal, and a `XactJobsNotificationListener` in each worker
+  process receives it and wakes its workers.
+
+For example with Redis pub/sub (StackExchange.Redis; XactJobs has no dependency on it). The process that enqueues:
+
+```csharp
+public class RedisNotifier(IServiceProvider services, IConnectionMultiplexer redis) : XactJobsNotifier(services)
+{
+    public static readonly RedisChannel Channel = RedisChannel.Literal("xactjobs:due");
+
+    // called by NotifyAsync, after the base class woke this process's workers. The base class also catches and logs an exception
+    // from here, so the caller of NotifyAsync never sees it
+    protected override async ValueTask NotifyOtherProcessesAsync(string queue, CancellationToken cancellationToken)
+    {
+        // a short timeout: the caller waits for this, and a lost signal only costs latency
+        await redis.GetSubscriber().PublishAsync(Channel, queue).WaitAsync(TimeSpan.FromMilliseconds(500), cancellationToken);
+    }
+}
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect("localhost"));
+builder.Services.AddXactJobs<UserDbContext>(options => options.WithNotifier<RedisNotifier>());
+```
+
+The processes that run the workers:
+
+```csharp
+public class RedisNotificationListener(IServiceProvider services, IConnectionMultiplexer redis) : XactJobsNotificationListener(services)
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var subscriber = redis.GetSubscriber();
+
+        // each message is a queue's name. Never call XactJobsNotifier.NotifyAsync here: it would send the signal out again
+        await subscriber.SubscribeAsync(RedisNotifier.Channel, (_, queue) => WakeLocalWorkers(queue.ToString()));
+
+        try
+        {
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        finally
+        {
+            await subscriber.UnsubscribeAsync(RedisNotifier.Channel);
+        }
+    }
+}
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect("localhost"));
+builder.Services.AddXactJobs<UserDbContext>(options => options.WithNotificationListener<RedisNotificationListener>());
+```
+
+- `WithNotifier<T>()` registers the subclass as a singleton, resolved both as `XactJobsNotifier` and as its own type, one instance.
+  Don't also register it yourself. An `XactJobsNotifier` the app registered before `AddXactJobs` is kept, and used instead.
+- `WakeLocalWorkers(queue)` is the only XactJobs method a listener needs. A listener must never call `XactJobsNotifier.NotifyAsync`, which
+  would send the signal out again, and every process would echo it to the others.
+- A process that does both registers both. It also receives its own messages, and wakes its workers a second time, which costs nothing:
+  the workers take the pending notifications at once.
+- Bursts need no extra grouping on the listener's side, for the same reason. On the sending side, notify once per transaction, not once
+  per job: `NotifyAsync(queues)` takes the queues of all its jobs.
+- If Redis is down, `NotifyAsync` logs a warning and returns: the jobs run at the workers' next poll.
+
+### Many replicas and queues
+
+Every idle worker polls once per interval: 20 replicas with 4 queues of 2 workers each, polling every 6 seconds, make about 27 queries a
+second against an idle database. An app with many of them can poll less often (e.g. `WithPollingInterval(30)`) and notify the jobs that
+should run now, as above. Then these wait for the next poll, up to the longer polling interval divided by a process's workers:
+
+- scheduled jobs, and retries, whose time comes without a notification,
+- periodic runs,
+- jobs whose leases a stopping replica cleared, and jobs of a crashed worker once their leases expire,
+- a notified job whose own process had no free slot: without a listener, the other replicas weren't told,
+- continuations of a batch that finished on another process, which each worker checks for once per polling interval.
+
+### Why not PostgreSQL's LISTEN/NOTIFY
+
+XactJobs doesn't use it, on purpose. A transaction that calls `NOTIFY` takes a global lock when it commits, so the commits of all the
+transactions that enqueue jobs would serialize on it, across the whole database. And `LISTEN` needs a session that stays open, which
+doesn't work through PgBouncer in transaction mode. Polling, with a notifier where latency matters, has neither cost.

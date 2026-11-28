@@ -149,7 +149,9 @@ public abstract class PostgresJobTransactionTests(PostgresFixture fixture) : IAs
                 .WithWorkerCount(1)
                 .WithPollingInterval(1)
                 .WithShutdownTimeout(0)
-                .WithRetryStrategy(new DefaultRetryStrategy(maxRetries: 0));
+                .WithRetryStrategy(new DefaultRetryStrategy(maxRetries: 0))
+                // some of the jobs save without a transaction on purpose, to show what that loses (the default, Throw, would fail them)
+                .WithSaveOutsideTransaction(XactJobSaveCheck.Ignore);
         });
 
         builder.Services.AddSingleton(_state);

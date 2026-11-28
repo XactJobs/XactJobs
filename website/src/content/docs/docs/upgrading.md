@@ -55,6 +55,37 @@ which runs with the defaults (see [Changing a job](../jobs/#changing-a-job)).
 A worker that doesn't have a job's type or method puts the job back for another node, for 24 hours, instead of failing it: see
 [Rolling deployments](../jobs/#rolling-deployments).
 
+**A job's `SaveChanges` without a transaction throws, by default** (`WithSaveOutsideTransaction`, which was `Warn`): nothing is saved,
+and the job fails and is retried. Such a save commits at once, so it happens again when the job runs again, and it isn't undone if the
+job fails: see [the save check](../unit-of-work/#the-save-check). Before upgrading, look for the warning `called SaveChanges outside a
+transaction` in your logs, and leave those saves to the worker, or open a transaction in the job. To keep the old behavior while you do,
+set `options.WithSaveOutsideTransaction(XactJobSaveCheck.Warn)`.
+
+**`QuickPoll<TDbContext>` is removed.** It notified the workers too early under an ambient `TransactionScope` (`SaveChangesAndNotify`
+saw no EF transaction, and notified before the scope committed), and it skipped the notification silently when the commit didn't go
+through its `CommitAndNotify`, or the jobs weren't enqueued through it. Enqueue on the `DbContext` as usual, commit however you commit,
+then call the singleton `XactJobsNotifier` (see [Waking the workers](../queues-and-polling/#waking-the-workers)):
+
+```csharp
+// before
+quickPoll.JobEnqueue(() => Console.WriteLine("now"));
+await quickPoll.SaveChangesAndNotifyAsync(cancellationToken);
+
+// now
+dbContext.JobEnqueue(() => Console.WriteLine("now"));
+await dbContext.SaveChangesAsync(cancellationToken);   // or your transaction's commit, or the TransactionScope's
+await notifier.NotifyAsync(cancellationToken: cancellationToken);
+```
+
+Call it only after enqueuing jobs that should run now, with their queue (`NotifyAsync(queue)`, or `NotifyAsync(queues)` for several).
+`QuickPollChannels` and `QuickPollChannel` are internal: `XactJobsNotifier` wakes the workers, and a `XactJobsNotificationListener`
+wakes them for signals from other processes (see [Low latency across processes](../queues-and-polling/#low-latency-across-processes)).
+`XactJobsUIService`'s constructor takes the `XactJobsNotifier` in their place, so the dashboard's *Run now*, *Retry* and *Trigger* also
+signal other processes, with a notifier that does.
+
+The first worker of a queue starts after a random part of the step between its workers (the polling interval divided by them), so that
+replicas started together don't poll at the same times. The workers of a process stay one step apart.
+
 The dashboard reads less of large tables (see [Dashboard](../dashboard/#pages-and-actions)), which changes its API, and
 `IXactJobsUIService` for code that calls it:
 

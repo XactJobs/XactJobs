@@ -160,8 +160,9 @@ public sealed class OriginalScheduleScenarios(Action<DbContextOptionsBuilder> co
     /// </summary>
     public async Task Continuation_RunAgainAfterItsLeaseExpired_SeesTheTimeOfTheFirstClaim()
     {
-        // one job at a time, so that worker A can't claim the continuation again itself
-        var workerA = CreateHost(options => options.WithMaxDegreeOfParallelism(1));
+        // one job at a time, and no batch (it would hold a second job waiting for the slot), so that worker A can't claim the
+        // continuation again itself, behind its own blocked run
+        var workerA = CreateHost(options => options.WithMaxDegreeOfParallelism(1).WithBatchSize(1));
 
         var continuationId = await WithDbAsync(workerA, async db =>
         {

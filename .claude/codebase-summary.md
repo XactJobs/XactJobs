@@ -68,7 +68,7 @@ Library (NuGet package) for reliable job scheduling and execution with full data
 1. **Transaction-Safe Job Queuing** - Jobs stored in same database as business data
 2. **Multiple Queue Support** - Default, priority, long-running, custom queues
 3. **Cron-Based Scheduling** - Recurring jobs with standard cron expressions
-4. **QuickPoll Optimization** - In-process channel-based notifications for immediate execution
+4. **Notifications** - `XactJobsNotifier.NotifyAsync` after the commit wakes the workers (in-process channels); a subclass and a `XactJobsNotificationListener` signal other processes
 5. **Retry Strategies** - Configurable exponential backoff
 6. **Expression-Based Jobs** - Type-safe lambda expressions for job definitions
 
@@ -142,7 +142,7 @@ dbContext.JobBatch().Enqueue(() => Sync(1)).Enqueue(() => Sync(2)).ContinueWith(
 - Dependency Injection (Microsoft.Extensions.DI)
 - Factory Pattern (SQL dialect creation)
 - Strategy Pattern (Retry strategies, cron sequence generation)
-- Observer Pattern (QuickPoll channel notifications)
+- Observer Pattern (notifier and per-queue wake-up channels)
 - Expression Trees (Lambda compilation and execution)
 - Hosted Service Pattern (Background job workers)
 

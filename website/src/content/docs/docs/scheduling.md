@@ -9,7 +9,8 @@ Every method below only adds rows to the `DbContext`: nothing is scheduled until
 
 Fire-and-forget jobs are executed once by a background worker, in its next poll. Each worker polls every 6 seconds by default
 (`WithPollingInterval`), and the workers of a queue are started at staggered times, so the default 2 workers take turns every 3 seconds.
-[QuickPoll](../queues-and-polling/#quickpoll) starts a job without waiting for the next poll.
+[`XactJobsNotifier.NotifyAsync`](../queues-and-polling/#waking-the-workers), called after the commit, starts a job without waiting for
+the next poll.
 
 ```csharp
 // ... other business logic

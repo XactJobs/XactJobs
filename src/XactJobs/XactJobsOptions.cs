@@ -12,7 +12,8 @@ namespace XactJobs
         /// Number of workers polling this queue. Default 2.
         /// The workers are started with an initial delay, to distribute their polling in time.
         /// By default, 2 workers are started with a 6 second polling interval, so the initial
-        /// delay between them is (6 seconds / 2 workers) = 3 seconds.
+        /// delay between them is (6 seconds / 2 workers) = 3 seconds. The first one starts after a random part of that step, so that
+        /// processes started at the same moment don't poll at the same times.
         /// </summary>
         public int WorkerCount { get; set; } = 2;
 
@@ -40,7 +41,8 @@ namespace XactJobs
         /// The workers will be started with initial delay, to distribute workers execution in time.
         /// By default, 2 workers will be started with 6 second polling interval. 
         /// The initial delay between workers is (6 seconds / 2 workers) = 3 seconds.
-        /// It means these workers will take turns every 3 seconds.
+        /// It means these workers will take turns every 3 seconds: a due job waits at most the polling interval divided by the workers,
+        /// while they have free slots. A <see cref="XactJobsNotifier"/> wakes them sooner.
         /// </summary>
         public int PollingIntervalInSeconds { get; set; } = 6;
 
@@ -90,9 +92,10 @@ namespace XactJobs
 
         /// <summary>
         /// What the worker does when a job calls <c>SaveChanges</c> on its scoped <typeparamref name="TDbContext"/> outside a transaction,
-        /// which loses the exactly-once database effects. Default <see cref="XactJobSaveCheck.Warn"/>. Applies to all the queues.
+        /// which loses the exactly-once database effects. Default <see cref="XactJobSaveCheck.Throw"/> (before 1.0.0:
+        /// <see cref="XactJobSaveCheck.Warn"/>). Applies to all the queues.
         /// </summary>
-        public XactJobSaveCheck SaveOutsideTransaction { get; set; } = XactJobSaveCheck.Warn;
+        public XactJobSaveCheck SaveOutsideTransaction { get; set; } = XactJobSaveCheck.Throw;
 
         /// <summary>
         /// Also tags the jobs' metrics (attempts, duration, start delay) with the job's type and method. Off by default: one series
@@ -127,6 +130,20 @@ namespace XactJobs
         /// Applies to all the queues.
         /// </summary>
         public Type? WorkerGate { get; set; }
+
+        /// <summary>
+        /// The <see cref="XactJobsNotifier"/> type registered as the notifier, e.g. a subclass that also signals other processes. Registered
+        /// as a singleton when the XactJobs services are added, resolved both as <see cref="XactJobsNotifier"/> and as its own type (the
+        /// same instance), unless the app registered a notifier. Default null: the <see cref="XactJobsNotifier"/> itself, which only wakes
+        /// this process's workers.
+        /// </summary>
+        public Type? Notifier { get; set; }
+
+        /// <summary>
+        /// The <see cref="XactJobsNotificationListener"/> types registered as hosted services when the XactJobs services are added: they
+        /// receive the signals of other processes, and wake this process's workers.
+        /// </summary>
+        public List<Type> NotificationListeners { get; set; } = [];
 
         /// <summary>
         /// List of isolated queues for which workers will be started

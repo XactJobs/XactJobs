@@ -1,6 +1,6 @@
 ---
 title: A job is a unit of work
-description: The worker saves a job's database changes in the same transaction that marks it completed, so they happen exactly once. The save check warns when a job saves outside a transaction.
+description: The worker saves a job's database changes in the same transaction that marks it completed, so they happen exactly once. The save check refuses a job's save outside a transaction.
 ---
 
 **The worker saves a job's database changes, not the job.** Changes a job makes through the injected `TDbContext` are saved when the
@@ -61,23 +61,24 @@ can happen more than once, so they should be idempotent: see [Idempotent externa
 
 ## The save check
 
-**The worker warns when a job saves without a transaction.** While a job runs, the worker checks the saves on the scoped `TDbContext` it
-created for the job. If the job calls `SaveChanges` without a transaction, the worker logs a warning that names the job, once per job
-method, and the save goes ahead.
+**A job can't save without a transaction, by default.** While a job runs, the worker checks the saves on the scoped `TDbContext` it
+created for the job. If the job calls `SaveChanges` without a transaction, `SaveChanges` throws an `InvalidOperationException` that names
+the job, so nothing is saved, and the job fails and is retried as after any other exception. Leave the save to the worker, or open a
+transaction in the job (see above).
 
-`WithSaveOutsideTransaction` changes this, for all the queues:
+`WithSaveOutsideTransaction` changes this, for all the queues, e.g. to only log a warning while you move existing jobs:
 
 ```csharp
 builder.Services.AddXactJobs<UserDbContext>(options =>
 {
-    options.WithSaveOutsideTransaction(XactJobSaveCheck.Throw);
+    options.WithSaveOutsideTransaction(XactJobSaveCheck.Warn);
 });
 ```
 
 | Value | When a job saves without a transaction |
 |---|---|
-| `XactJobSaveCheck.Warn` (default) | a warning is logged, once per job method, and the save goes ahead |
-| `XactJobSaveCheck.Throw` | `SaveChanges` throws instead, so nothing is saved, and the job fails and is retried as after any other exception |
+| `XactJobSaveCheck.Throw` (default) | `SaveChanges` throws, so nothing is saved, and the job fails and is retried as after any other exception |
+| `XactJobSaveCheck.Warn` | a warning is logged, once per job method, and the save goes ahead (the default before 1.0.0) |
 | `XactJobSaveCheck.Ignore` | no check |
 
 Only `SaveChanges` on that `TDbContext` is checked: not other DbContext instances, not `ExecuteUpdate`, `ExecuteDelete` or raw SQL, which

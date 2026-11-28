@@ -1,1 +1,3 @@
-#nullable enable
+﻿#nullable enable
+*REMOVED*XactJobs.UI.Services.XactJobsUIService<TDbContext>.XactJobsUIService(TDbContext! dbContext, XactJobs.QuickPollChannels? quickPollChannels = null, XactJobs.XactJobsOptions<TDbContext!>? jobsOptions = null) -> void
+XactJobs.UI.Services.XactJobsUIService<TDbContext>.XactJobsUIService(TDbContext! dbContext, XactJobs.XactJobsNotifier? notifier = null, XactJobs.XactJobsOptions<TDbContext!>? jobsOptions = null) -> void

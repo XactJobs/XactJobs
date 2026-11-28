@@ -1,1 +1,35 @@
-#nullable enable
+﻿#nullable enable
+*REMOVED*XactJobs.QuickPoll<TDbContext>
+*REMOVED*XactJobs.QuickPoll<TDbContext>.CommitAndNotify() -> void
+*REMOVED*XactJobs.QuickPoll<TDbContext>.CommitAndNotifyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.DbContext.get -> TDbContext!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.JobBatch() -> XactJobs.XactJobBatch!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.JobEnqueue(System.Linq.Expressions.Expression<System.Action!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.JobEnqueue(System.Linq.Expressions.Expression<System.Func<System.Threading.Tasks.Task!>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.JobEnqueue<T>(System.Linq.Expressions.Expression<System.Action<T>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.JobEnqueue<T>(System.Linq.Expressions.Expression<System.Func<T, System.Threading.Tasks.Task!>!>! jobExpression, string? queue = null) -> XactJobs.XactJob!
+*REMOVED*XactJobs.QuickPoll<TDbContext>.Notify(params string![]! queueNames) -> void
+*REMOVED*XactJobs.QuickPoll<TDbContext>.QuickPoll(TDbContext! dbContext, XactJobs.QuickPollChannels! quickPollChannels) -> void
+*REMOVED*XactJobs.QuickPoll<TDbContext>.SaveChangesAndNotify() -> void
+*REMOVED*XactJobs.QuickPoll<TDbContext>.SaveChangesAndNotifyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+*REMOVED*XactJobs.QuickPollChannel
+*REMOVED*XactJobs.QuickPollChannel.QuickPollChannel(int capacity) -> void
+*REMOVED*XactJobs.QuickPollChannels
+*REMOVED*XactJobs.QuickPollChannels.QuickPollChannels(System.Collections.Generic.Dictionary<string!, XactJobs.QuickPollChannel!>! channels) -> void
+*REMOVED*XactJobs.QuickPollChannels.TryGetChannel(string! queue, out XactJobs.QuickPollChannel? channel) -> bool
+*REMOVED*XactJobs.QuickPollChannels.TryNotify(string! queue) -> bool
+*REMOVED*XactJobs.QuickPollChannels.TryNotifyContinuationsReady(string! queue) -> bool
+virtual XactJobs.XactJobsNotifier.NotifyOtherProcessesAsync(string! queue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+XactJobs.XactJobsNotificationListener
+XactJobs.XactJobsNotificationListener.WakeLocalWorkers(string? queue = null) -> void
+XactJobs.XactJobsNotificationListener.XactJobsNotificationListener(System.IServiceProvider! services) -> void
+XactJobs.XactJobsNotifier
+XactJobs.XactJobsNotifier.NotifyAsync(string? queue = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+XactJobs.XactJobsNotifier.NotifyAsync(System.Collections.Generic.IEnumerable<string!>! queues, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+XactJobs.XactJobsNotifier.XactJobsNotifier(System.IServiceProvider! services) -> void
+XactJobs.XactJobsOptions<TDbContext>.NotificationListeners.get -> System.Collections.Generic.List<System.Type!>!
+XactJobs.XactJobsOptions<TDbContext>.NotificationListeners.set -> void
+XactJobs.XactJobsOptions<TDbContext>.Notifier.get -> System.Type?
+XactJobs.XactJobsOptions<TDbContext>.Notifier.set -> void
+XactJobs.XactJobsOptionsBuilder<TDbContext>.WithNotificationListener<TListener>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
+XactJobs.XactJobsOptionsBuilder<TDbContext>.WithNotifier<TNotifier>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!

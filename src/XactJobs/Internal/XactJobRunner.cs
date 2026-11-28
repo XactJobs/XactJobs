@@ -129,13 +129,11 @@ namespace XactJobs.Internal
         /// Handles initial delay, polling intervals, error backoff, and graceful shutdown.
         /// </summary>
         /// <param name="stoppingToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
-        /// <param name="initialDelayMs">The initial delay in milliseconds before starting job polling.</param>
+        /// <param name="initialDelayMs">Shifts the worker's polls by this much, so the workers of a queue take turns. A notification
+        /// wakes the worker during it too.</param>
         /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
         public async Task ExecuteAsync(CancellationToken stoppingToken, int initialDelayMs)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(initialDelayMs), stoppingToken)
-                .ConfigureAwait(false);
-
             // not disposed: a job ignoring the cancellation can still be using the token after this method returns
             var jobsCts = new CancellationTokenSource();
 
@@ -146,7 +144,7 @@ namespace XactJobs.Internal
 
             extendLeaseTimer.Start();
 
-            await PollUntilStoppedAsync(jobsCts.Token, stoppingToken)
+            await PollUntilStoppedAsync(initialDelayMs, jobsCts.Token, stoppingToken)
                 .ConfigureAwait(false);
 
             await WaitForRunningJobsOnShutdownAsync(jobsCts)
@@ -166,12 +164,14 @@ namespace XactJobs.Internal
             }
         }
 
-        private async Task PollUntilStoppedAsync(CancellationToken jobsToken, CancellationToken stoppingToken)
+        private async Task PollUntilStoppedAsync(int initialDelayMs, CancellationToken jobsToken, CancellationToken stoppingToken)
         {
             var failedPolls = 0;
             var lastPollFilledSlots = false;
 
-            var nextRunTime = DateTime.UtcNow;
+            // the first poll one interval after the initial delay, and the next ones every interval from it. The initial delay is a
+            // wait of the loop (not a delay before it), so a notification wakes the worker from the start
+            var nextRunTime = DateTime.UtcNow.AddMilliseconds(initialDelayMs).AddSeconds(_options.PollingIntervalInSeconds);
 
             while (!stoppingToken.IsCancellationRequested)
             {

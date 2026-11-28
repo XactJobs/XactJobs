@@ -323,13 +323,14 @@ public class SqliteContinuationTests : IAsyncLifetime
 
         var continuation = await WithDbAsync(async db =>
         {
-            var quickPoll = new QuickPoll<TestDbContext>(db, _host!.Services.GetRequiredService<QuickPollChannels>());
-
-            var continuation = quickPoll.JobBatch()
+            var continuation = db.JobBatch()
                 .Enqueue<BatchJobs>(x => x.Record("a"))
                 .ContinueWith<BatchJobs>(x => x.Record("then"), queue: Reports);
 
-            await quickPoll.SaveChangesAndNotifyAsync(CancellationToken.None);
+            await db.SaveChangesAsync();
+
+            // the batch's job; its continuation is woken by the worker that finishes the batch
+            await _host!.Services.GetRequiredService<XactJobsNotifier>().NotifyAsync();
 
             return continuation;
         });

@@ -44,7 +44,22 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton(CreateQuickPollChannels(optionsBuilder.Options));
 
-        services.AddScoped<QuickPoll<TDbContext>>();
+        // the subclass resolves as itself and as the notifier, one instance; the app's own registration wins
+        if (optionsBuilder.Options.Notifier is { } notifier && notifier != typeof(XactJobsNotifier))
+        {
+            services.TryAddSingleton(notifier);
+            services.TryAddSingleton(sp => (XactJobsNotifier)sp.GetRequiredService(notifier));
+        }
+        else
+        {
+            services.TryAddSingleton<XactJobsNotifier>();
+        }
+
+        foreach (var listener in optionsBuilder.Options.NotificationListeners)
+        {
+            services.TryAddEnumerable(ServiceDescriptor.Singleton(typeof(Microsoft.Extensions.Hosting.IHostedService), listener));
+        }
+
         services.AddScoped<XactJobMaintenance<TDbContext>>();
 
         services.AddHostedService<XactJobsRunnerDispatcher<TDbContext>>();
@@ -53,23 +68,25 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <exception cref="InvalidOperationException">With every filter, failure handler or worker gate type that isn't one (the options are public).</exception>
+    /// <exception cref="InvalidOperationException">With every filter, failure handler, worker gate, notifier or listener type that isn't one (the options are public).</exception>
     private static void CheckHookTypes<TDbContext>(XactJobsOptions<TDbContext> options) where TDbContext : DbContext
     {
         static string? Check(Type type, Type hook) =>
-            !hook.IsAssignableFrom(type) ? $"{type.FullName} doesn't implement {hook.Name}"
+            !hook.IsAssignableFrom(type) ? $"{type.FullName} doesn't {(hook.IsInterface ? "implement" : "derive from")} {hook.Name}"
             : !type.IsClass || type.IsAbstract || type.ContainsGenericParameters ? $"{type.FullName} isn't a concrete class"
             : null;
 
         var errors = options.JobFilters.Select(t => Check(t, typeof(IXactJobFilter)))
             .Concat(options.JobFailureHandlers.Select(t => Check(t, typeof(IXactJobFailureHandler))))
             .Append(options.WorkerGate is { } gate ? Check(gate, typeof(IXactJobsWorkerGate)) : null)
+            .Append(options.Notifier is { } notifier ? Check(notifier, typeof(XactJobsNotifier)) : null)
+            .Concat(options.NotificationListeners.Select(t => Check(t, typeof(XactJobsNotificationListener))))
             .OfType<string>()
             .ToList();
 
         if (errors.Count > 0)
         {
-            throw new InvalidOperationException($"Invalid job filters, failure handlers or worker gate:\n- {string.Join("\n- ", errors)}");
+            throw new InvalidOperationException($"Invalid job filters, failure handlers, worker gate, notifier or notification listeners:\n- {string.Join("\n- ", errors)}");
         }
     }
 

@@ -5,7 +5,12 @@ using System.Threading.Channels;
 
 namespace XactJobs
 {
-    public class QuickPollChannel
+    /// <summary>
+    /// Wakes the workers of one queue in this process. Each notification is an item of a bounded channel (the oldest dropped when
+    /// it's full); a worker that wakes takes up to its batch of them at once and polls once, so a burst of notifications costs a poll or
+    /// two per worker, not one per notification.
+    /// </summary>
+    internal class QuickPollChannel
     {
         private readonly SemaphoreSlim _batchLock = new(1, 1);
         private readonly Channel<bool> _notificationChannel;

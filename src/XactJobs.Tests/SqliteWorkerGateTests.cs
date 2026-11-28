@@ -130,7 +130,7 @@ public class SqliteWorkerGateTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task QuickPoll_AsksTheGate()
+    public async Task Notification_AsksTheGate()
     {
         _gate.Open = false;
 
@@ -141,9 +141,10 @@ public class SqliteWorkerGateTests : IAsyncLifetime
 
         var job = await WithScopeAsync(async sp =>
         {
-            var quickPoll = sp.GetRequiredService<QuickPoll<TestDbContext>>();
-            var job = quickPoll.JobEnqueue<GateJobs>(x => x.Run());
-            await quickPoll.SaveChangesAndNotifyAsync(CancellationToken.None);
+            var db = sp.GetRequiredService<TestDbContext>();
+            var job = db.JobEnqueue<GateJobs>(x => x.Run());
+            await db.SaveChangesAsync();
+            await sp.GetRequiredService<XactJobsNotifier>().NotifyAsync();
             return job;
         });
 
@@ -151,11 +152,7 @@ public class SqliteWorkerGateTests : IAsyncLifetime
 
         _gate.Open = true;
 
-        await WithScopeAsync(sp =>
-        {
-            sp.GetRequiredService<QuickPoll<TestDbContext>>().Notify(QueueNames.Default);
-            return Task.FromResult(0);
-        });
+        await _host.Services.GetRequiredService<XactJobsNotifier>().NotifyAsync();
 
         Assert.Equal(XactJobStatus.Completed, (await WaitForHistoryAsync(job.Id)).Status);
     }

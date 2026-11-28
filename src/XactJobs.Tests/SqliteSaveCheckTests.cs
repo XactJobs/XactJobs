@@ -41,6 +41,13 @@ public sealed class SqliteSaveCheckTests : IAsyncLifetime
     }
 
     [Fact]
+    public void SaveOutsideTransaction_DefaultsToThrow()
+    {
+        Assert.Equal(XactJobSaveCheck.Throw, new XactJobsOptions<TestDbContext>().SaveOutsideTransaction);
+        Assert.Equal(XactJobSaveCheck.Throw, new XactJobsOptionsBuilder<TestDbContext>().Options.SaveOutsideTransaction);
+    }
+
+    [Fact]
     public Task SaveWithoutTransaction_Warns_OncePerJobMethod() => _scenarios.SaveWithoutTransaction_Warns_OncePerJobMethod();
 
     [Fact]
