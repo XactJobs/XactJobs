@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -10,7 +10,6 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.23" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
     <PackageReference Include="Testcontainers.Oracle" Version="4.17.0" />
@@ -22,8 +21,25 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- The library uses EF Core 9 on net9.0 and EF Core 10 on net10.0, so the tests cover both.
-       MySQL runs with the official provider on both. Pomelo doesn't support EF Core 10 yet, so it only runs on net9.0. -->
+  <!-- The library uses EF Core 9 on net9.0, EF Core 10 on net10.0 and EF Core 11 on net11.0, so the tests cover all three.
+       A provider that doesn't support a framework's EF Core yet isn't referenced there, and its tests are left out: each referenced
+       provider defines its constant (MYSQL, ORACLE, POMELO), which the code that uses it checks.
+       - MySQL runs with the official provider on net9.0 and net10.0 (only a preview for EF Core 11, built against an EF Core 11 preview)
+       - Oracle on net9.0 and net10.0 (no release for EF Core 11 yet)
+       - Pomelo on net9.0 only (no release for EF Core 10 yet) -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
+    <DefineConstants>$(DefineConstants);MYSQL;ORACLE;POMELO</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <DefineConstants>$(DefineConstants);MYSQL;ORACLE</DefineConstants>
+  </PropertyGroup>
+
+  <!-- SqlClient of EF Core 9 and 10 brings an older one with known vulnerabilities; EF Core 11's brings a fixed one -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net9.0' Or '$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.23" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.23" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.23" />
@@ -42,6 +58,13 @@
     <PackageReference Include="MySql.EntityFrameworkCore" Version="10.0.12" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageReference Include="Oracle.EntityFrameworkCore" Version="10.23.26400" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>

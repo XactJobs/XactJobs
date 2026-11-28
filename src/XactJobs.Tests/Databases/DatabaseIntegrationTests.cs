@@ -13,14 +13,17 @@ using XactJobs.Tests.Postgres;
 
 namespace XactJobs.Tests.Databases;
 
+#if MYSQL
 [Collection(OfficialMySqlCollection.Name)]
 public sealed class OfficialMySqlIntegrationTests(OfficialMySqlFixture fixture) : MySqlIntegrationTests(fixture);
+#endif
 
-#if !NET10_0_OR_GREATER // Pomelo doesn't support EF Core 10 yet
+#if POMELO
 [Collection(PomeloMySqlCollection.Name)]
 public sealed class PomeloMySqlIntegrationTests(PomeloMySqlFixture fixture) : MySqlIntegrationTests(fixture);
 #endif
 
+#if MYSQL
 public abstract class MySqlIntegrationTests(MySqlFixtureBase fixture) : DatabaseIntegrationTests(fixture)
 {
     /// <summary>
@@ -330,6 +333,7 @@ public abstract class MySqlIntegrationTests(MySqlFixtureBase fixture) : Database
         }
     }
 }
+#endif
 
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerIntegrationTests(SqlServerFixture fixture) : DatabaseIntegrationTests(fixture)
@@ -435,8 +439,10 @@ public sealed class SqlServerIntegrationTests(SqlServerFixture fixture) : Databa
     }
 }
 
+#if ORACLE
 [Collection(OracleCollection.Name)]
 public sealed class OracleIntegrationTests(OracleFixture fixture) : DatabaseIntegrationTests(fixture);
+#endif
 
 [Collection(Postgres16Collection.Name)]
 public sealed class Postgres16IntegrationTests(Postgres16Fixture fixture) : DatabaseIntegrationTests(fixture);

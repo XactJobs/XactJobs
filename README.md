@@ -2,9 +2,9 @@
 XactJobs lets you schedule and run background jobs **with full database transaction support** using EntityFrameworkCore. 
 Jobs are saved alongside your business data and only execute if your transaction commits - no more “ghost” jobs on rollback.
 
-Supports **SQL Server, PostgreSQL, MySQL, Oracle and SQLite**, on .NET 8, 9 and 10.
+Supports **SQL Server, PostgreSQL, MySQL, Oracle and SQLite**, on .NET 8, 9, 10 and 11.
 
-XactJobs uses EF Core 9 on .NET 8 and 9, and EF Core 10 on .NET 10, so your database provider has to support that version. For MySQL, see [which provider to use](#mysql).
+XactJobs uses EF Core 9 on .NET 8 and 9, EF Core 10 on .NET 10, and EF Core 11 on .NET 11, so your database provider has to support that version. For MySQL, see [which provider to use](#mysql). On .NET 11, MySQL and Oracle have no EF Core 11 provider yet (MySQL's official provider only has a preview, built against an EF Core 11 preview): use .NET 10 for them until their providers support EF Core 11.
 
 The docs are also on the website, page by page: [xactjobs.com](https://xactjobs.com/).
 
@@ -1030,8 +1030,9 @@ The provider depends on the version of .NET:
 | .NET 8 | `Pomelo.EntityFrameworkCore.MySql` |
 | .NET 9 | `Pomelo.EntityFrameworkCore.MySql` or `MySql.EntityFrameworkCore` |
 | .NET 10 | `MySql.EntityFrameworkCore` |
+| .NET 11 | none yet: `MySql.EntityFrameworkCore` only has a preview for EF Core 11 |
 
-Pomelo doesn't support EF Core 10 yet, and on .NET 8 the official provider only supports EF Core 8. These combinations build, but fail at runtime.
+Pomelo doesn't support EF Core 10 or 11 yet, and on .NET 8 the official provider only supports EF Core 8. These combinations build, but fail at runtime.
 
 **With the official provider (`MySql.EntityFrameworkCore`), `SaveChanges` doesn't start a transaction on its own.** If a statement fails, the ones before it stay committed. This
 can break the main promise of XactJobs in your own code: for example, a job can be saved without the business data it belongs to.

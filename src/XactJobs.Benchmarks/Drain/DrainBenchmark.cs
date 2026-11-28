@@ -10,7 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Data.SqlClient;
+#if MYSQL // the official MySQL provider has no release for EF Core 11 yet (see the project file)
 using MySql.Data.MySqlClient;
+#endif
 using Npgsql;
 using XactJobs.Internal;
 
@@ -526,7 +528,11 @@ public static class DrainBenchmark
         {
             BenchDatabase database = settings.Postgres != null ? new PostgresDatabase(settings.Postgres)
                 : settings.SqlServer != null ? new SqlServerDatabase(settings.SqlServer)
+#if MYSQL
                 : settings.MySql != null ? new MySqlDatabase(settings.MySql)
+#else
+                : settings.MySql != null ? throw new NotSupportedException("The drain on MySQL needs net9.0 or net10.0: the official provider has no release for EF Core 11 yet")
+#endif
                 : new InMemoryDatabase();
 
             await database.CreateSchemaAsync();
@@ -715,6 +721,7 @@ public static class DrainBenchmark
         }
     }
 
+#if MYSQL
     /// <summary>
     /// A new MySQL database on the server of the connection string, with the schema from the install script, and fresh statistics.
     /// The official provider (MySql.EntityFrameworkCore), which supports EF Core 10. Dropped afterwards, with its pool cleared.
@@ -756,4 +763,5 @@ public static class DrainBenchmark
             await command.ExecuteNonQueryAsync();
         }
     }
+#endif
 }

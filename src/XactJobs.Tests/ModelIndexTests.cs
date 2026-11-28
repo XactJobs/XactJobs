@@ -28,9 +28,11 @@ public class ModelIndexTests
         Assert.Equal("[PeriodicJobId] IS NOT NULL", index.GetFilter());
 
         // like the script: nvarchar(max) can't be indexed
-        Assert.Equal("nvarchar(450)", index.Properties[0].GetColumnType());
+        Assert.Equal("nvarchar(450)", ((IProperty)index.Properties[0]).GetColumnType());
     }
 
+    // each provider only where it's referenced (see the project file)
+#if ORACLE
     [Fact]
     public void Oracle_PlainIndex_WhichLeavesOutTheNulls()
     {
@@ -39,13 +41,15 @@ public class ModelIndexTests
         Assert.Equal("IX_JOB_PERIODIC_JOB_ID_VERSION", index.GetDatabaseName());
         Assert.Null(index.GetFilter());
     }
+#endif
 
+#if MYSQL
     [Fact]
     public void MySql_PlainIndex_OnAVarchar()
     {
         AssertMySql(GetPeriodicJobIndex(o => o.UseMySQL("Server=localhost")));
 
-#if !NET10_0_OR_GREATER // Pomelo doesn't support EF Core 10 yet
+#if POMELO
         AssertMySql(GetPeriodicJobIndex(o => o.UseMySql("Server=localhost", new MySqlServerVersion(new Version(8, 0, 36)))));
 #endif
 
@@ -55,9 +59,10 @@ public class ModelIndexTests
             Assert.Null(index.GetFilter());
 
             // like the script: a longtext can't be indexed
-            Assert.Equal(255, index.Properties[0].GetMaxLength());
+            Assert.Equal(255, ((IProperty)index.Properties[0]).GetMaxLength());
         }
     }
+#endif
 
     [Fact]
     public void Sqlite_PartialIndex()

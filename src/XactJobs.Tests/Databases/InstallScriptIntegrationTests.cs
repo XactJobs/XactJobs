@@ -1,6 +1,8 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+#if ORACLE
 using Oracle.ManagedDataAccess.Client;
+#endif
 using XactJobs.Internal.SqlDialects;
 using XactJobs.Tests.Postgres;
 
@@ -9,14 +11,18 @@ namespace XactJobs.Tests.Databases;
 // The class names start with the database, so a filter like "XactJobs.Tests.Databases.Oracle" runs all the suites of one database.
 // MySQL's schema doesn't depend on the provider: the official one is enough.
 
+#if MYSQL
 [Collection(OfficialMySqlCollection.Name)]
 public sealed class OfficialMySqlInstallScriptTests(OfficialMySqlFixture fixture) : InstallScriptIntegrationTests(fixture);
+#endif
 
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerInstallScriptTests(SqlServerFixture fixture) : InstallScriptIntegrationTests(fixture);
 
+#if ORACLE
 [Collection(OracleCollection.Name)]
 public sealed class OracleInstallScriptTests(OracleFixture fixture) : InstallScriptIntegrationTests(fixture);
+#endif
 
 [Collection(Postgres16Collection.Name)]
 public sealed class Postgres16InstallScriptTests(Postgres16Fixture fixture) : InstallScriptIntegrationTests(fixture);
@@ -132,7 +138,9 @@ public abstract class InstallScriptIntegrationTests(DatabaseFixture fixture) : I
             PostgreSqlDialect => new PostgreSql(),
             SqlServerDialect => new SqlServer(),
             MySqlDialect => new MySql(),
+#if ORACLE
             OracleDialect => new Oracle(),
+#endif
             _ => throw new NotSupportedException(dialect.GetType().Name),
         };
 
@@ -255,6 +263,7 @@ FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND LEFT(TABLE_NA
     }
 
     // other table, index and key names, which all belong to the schema (user)
+#if ORACLE
     private sealed class Oracle : Database
     {
         private const string Prefix = "ICHK_";
@@ -304,4 +313,5 @@ FROM USER_CONSTRAINTS WHERE CONSTRAINT_TYPE IN ('P', 'U') AND {table}", r => r.G
             return [.. columns.Concat(indexes).Concat(keys).Select(row => row.Replace(Prefix, "")).Order(StringComparer.Ordinal)];
         }
     }
+#endif
 }

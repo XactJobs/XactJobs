@@ -1,12 +1,16 @@
 using System.Data.Common;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+#if ORACLE
 using Oracle.ManagedDataAccess.Client;
+#endif
 using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 using Testcontainers.Oracle;
 using XactJobs.Internal.SqlDialects;
+#if MYSQL
 using MySql.Data.MySqlClient;
+#endif
 using Testcontainers.MySql;
 
 namespace XactJobs.Tests.Databases;
@@ -156,6 +160,8 @@ public sealed class DockerFactAttribute : FactAttribute
     }
 }
 
+// each provider only where it's referenced (see the project file)
+#if MYSQL
 public abstract class MySqlFixtureBase : DatabaseFixture
 {
     private readonly MySqlContainer _container = new MySqlBuilder("mysql:8.4.13").Build();
@@ -232,8 +238,9 @@ public sealed class OfficialMySqlFixture : MySqlFixtureBase
         });
     }
 }
+#endif
 
-#if !NET10_0_OR_GREATER // Pomelo doesn't support EF Core 10 yet
+#if POMELO
 public sealed class PomeloMySqlFixture : MySqlFixtureBase
 {
     public override void Configure(DbContextOptionsBuilder options, bool retryOnFailure)
@@ -323,6 +330,7 @@ EXEC sp_executesql @sql;");
     }
 }
 
+#if ORACLE
 public sealed class OracleFixture : DatabaseFixture
 {
     private readonly OracleContainer _container = new OracleBuilder("gvenzl/oracle-free:23.26.3-slim")
@@ -397,14 +405,17 @@ END;");
         return string.Join('\n', lines).Trim();
     }
 }
+#endif
 
+#if MYSQL
 [CollectionDefinition(Name)]
 public sealed class OfficialMySqlCollection : ICollectionFixture<OfficialMySqlFixture>
 {
     public const string Name = "OfficialMySql";
 }
+#endif
 
-#if !NET10_0_OR_GREATER
+#if POMELO
 [CollectionDefinition(Name)]
 public sealed class PomeloMySqlCollection : ICollectionFixture<PomeloMySqlFixture>
 {
@@ -418,8 +429,10 @@ public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
     public const string Name = "SqlServer";
 }
 
+#if ORACLE
 [CollectionDefinition(Name)]
 public sealed class OracleCollection : ICollectionFixture<OracleFixture>
 {
     public const string Name = "Oracle";
 }
+#endif
