@@ -33,6 +33,9 @@ public sealed class QueryPlanScenarios(Action<DbContextOptionsBuilder> configure
     private const int OneOffJobs = 10_000;
     private const int PeriodicJobs = 20;
 
+    // the statement's kind, after the SET NOCOUNT OFF that EF Core 11 puts before ExecuteUpdate and ExecuteDelete on SQL Server
+    private static readonly Regex Statement = new(@"^\s*(?:SET\s+NOCOUNT\s+(?:ON|OFF)\s*;\s*)?(SELECT|WITH|UPDATE|DELETE)\b", RegexOptions.IgnoreCase);
+
     public async Task DashboardJobLookups_UseThePrimaryKey()
     {
         var job = await AddRowsAsync();
@@ -54,7 +57,7 @@ public sealed class QueryPlanScenarios(Action<DbContextOptionsBuilder> configure
         Assert.NotEmpty(plans);
 
         // the reads, and the delete of the cancelled row
-        Assert.Contains(plans, p => p.Sql.TrimStart().StartsWith("DELETE", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(plans, p => Statement.Match(p.Sql).Groups[1].Value.Equals("DELETE", StringComparison.OrdinalIgnoreCase));
 
         foreach (var (sql, plan) in plans)
         {
@@ -660,7 +663,7 @@ ORDER BY qs.last_execution_time DESC";
         private void Record(DbCommand command)
         {
             // the statements that look for rows: not inserts, nor SaveChanges' batches (e.g. Oracle's PL/SQL blocks), which use the model's key
-            if (!Regex.IsMatch(command.CommandText, @"^\s*(SELECT|WITH|UPDATE|DELETE)\b", RegexOptions.IgnoreCase)) return;
+            if (!Statement.IsMatch(command.CommandText)) return;
 
             if (!shouldExplain(command.CommandText)) return;
 
