@@ -426,7 +426,7 @@ XactJobs.UI.Services.XactJobsUIService<TDbContext>.RetryJobAsync(long historyId,
 XactJobs.UI.Services.XactJobsUIService<TDbContext>.RunJobNowAsync(XactJobs.UI.Services.Models.JobKey! key, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<XactJobs.UI.Services.Models.ActionResultDto!>!
 XactJobs.UI.Services.XactJobsUIService<TDbContext>.SetPeriodicJobActiveAsync(string! id, bool isActive, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<XactJobs.UI.Services.Models.ActionResultDto!>!
 XactJobs.UI.Services.XactJobsUIService<TDbContext>.TriggerPeriodicJobAsync(string! id, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<XactJobs.UI.Services.Models.ActionResultDto!>!
-XactJobs.UI.Services.XactJobsUIService<TDbContext>.XactJobsUIService(TDbContext! dbContext, XactJobs.QuickPollChannels? quickPollChannels = null, XactJobs.XactJobsOptions<TDbContext!>? jobsOptions = null) -> void
+XactJobs.UI.Services.XactJobsUIService<TDbContext>.XactJobsUIService(TDbContext! dbContext, XactJobs.XactJobsNotifier? notifier = null, XactJobs.XactJobsOptions<TDbContext!>? jobsOptions = null) -> void
 XactJobs.UI.XactJobsUIAccess
 XactJobs.UI.XactJobsUIAccess.Anonymous = 2 -> XactJobs.UI.XactJobsUIAccess
 XactJobs.UI.XactJobsUIAccess.Authorized = 1 -> XactJobs.UI.XactJobsUIAccess
