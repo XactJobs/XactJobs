@@ -62,15 +62,16 @@ PostgreSQL 16, 17 and 18, SQL Server, MySQL (both EF providers), Oracle and SQLi
 
 | | Supported | Tested on every pull request |
 |---|---|---|
-| .NET | 8, 9, 10 | 9 and 10 (the library also builds for 8) |
-| EF Core | 9 (on .NET 8 and 9), 10 (on .NET 10) | 9 and 10 |
+| .NET | 8, 9, 10, 11 | 9, 10 and 11 (the library also builds for 8) |
+| EF Core | 9 (on .NET 8 and 9), 10 (on .NET 10), 11 (on .NET 11) | 9, 10 and 11 |
 | PostgreSQL | as your EF provider supports | 16, 17, 18 |
 | SQL Server | as your EF provider supports | 2022 |
-| MySQL | 8.0 or later (not MariaDB) | 8.4, with MySql.EntityFrameworkCore, and Pomelo on EF Core 9 |
-| Oracle | 12c or later | 23 Free |
+| MySQL | 8.0 or later (not MariaDB) | 8.4, with MySql.EntityFrameworkCore on EF Core 9 and 10, and Pomelo on EF Core 9 |
+| Oracle | 12c or later | 23 Free, on EF Core 9 and 10 |
 | SQLite | as your EF provider supports | Microsoft.Data.Sqlite |
 
-A new .NET or EF Core version is added when it's released. A version is dropped only when Microsoft no longer supports it, in a minor
+A new .NET or EF Core version is added when it's released. A database whose provider doesn't support it yet (on EF Core 11: MySQL and
+Oracle) is tested on it once the provider does. A version is dropped only when Microsoft no longer supports it, in a minor
 version, announced in the release notes. The database images the tests use have exact versions, so every run tests the same ones.
 
 [retry]: https://github.com/XactJobs/XactJobs/blob/main/src/XactJobs.Tests/SqliteRetryTests.cs

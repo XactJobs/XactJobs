@@ -53,8 +53,13 @@ public class ModelSchemaTests
         foreach (var configure in new Action<DbContextOptionsBuilder>[]
         {
             o => o.UseSqlite("Data Source=:memory:"),
+            // each provider only where it's referenced (see the project file)
+#if MYSQL
             o => o.UseMySQL("Server=localhost"),
+#endif
+#if ORACLE
             o => o.UseOracle("User Id=x;Password=x;Data Source=localhost"),
+#endif
         })
         {
             using var db = new SchemaDbContext(configure, "app_b");

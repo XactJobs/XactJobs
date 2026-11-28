@@ -12,6 +12,7 @@ dotnet build src/XactJobs.sln
 dotnet build -f net8.0 src/XactJobs.sln
 dotnet build -f net9.0 src/XactJobs.sln
 dotnet build -f net10.0 src/XactJobs.sln
+dotnet build -f net11.0 src/XactJobs.sln
 
 # Release build
 dotnet build -c Release src/XactJobs.sln
@@ -52,12 +53,12 @@ dotnet build src/XactJobs.Tests/XactJobs.Tests.csproj
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName!~XactJobs.Tests.Databases&FullyQualifiedName!~XactJobs.Tests.Postgres"
 # then each PostgreSQL version of Postgres/: Postgres16, Postgres17, Postgres18
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Postgres.Postgres16"
-# then each database of Databases/: Postgres16, Postgres17, Postgres18, OfficialMySql, PomeloMySql (net9.0 only), SqlServer, Oracle
+# then each database of Databases/: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net9.0 only), SqlServer, Oracle (not net11.0)
 # (the prefix runs both suites of the database: its *IntegrationTests and *DashboardTests)
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Databases.Oracle"
 ```
 
-Then the same with `-f net10.0`.
+Then the same with `-f net10.0` and `-f net11.0`.
 
 On GitHub, `.github/workflows/tests.yml` runs on pull requests and pushes to main, unless they only change `website/`, `docs/` or Markdown files: a Release build of the solution, and one job per suite and framework with the same filters (Core with the dashboard tests, then each database), each on its own runner. A job fails if its suite ran no tests or skipped any, since the database tests skip themselves without Docker. A new database or suite needs its entry in the matrix. `website-check.yml` builds the website on pull requests that change it.
 
@@ -289,8 +290,10 @@ XactJobs is a .NET library for background job processing with full database tran
 
 ## Target Frameworks
 
-- net8.0, net9.0, net10.0 (library): EF Core 9 on net8.0 and net9.0, EF Core 10 on net10.0, because EF Core 10 only targets net10.0
-- net9.0, net10.0 (tests), to cover both EF Core versions. MySQL runs with the official provider on both, and with Pomelo only on net9.0, because it doesn't support EF Core 10 yet
+- net8.0, net9.0, net10.0, net11.0 (library): EF Core 9 on net8.0 and net9.0, EF Core 10 on net10.0, EF Core 11 on net11.0, because EF Core 10 and 11 only target their own framework
+- net9.0, net10.0, net11.0 (tests, benchmarks), to cover the three EF Core versions. A provider is referenced only on the frameworks whose EF Core it supports, and defines its constant there (`MYSQL`, `ORACLE`, `POMELO` in `XactJobs.Tests.csproj`; `MYSQL` in the benchmarks), which the code that uses it checks (`#if`): MySQL's official provider and Oracle on net9.0 and net10.0 (no release for EF Core 11 yet: MySQL only has a preview, built against an EF Core 11 preview), Pomelo on net9.0 only (no EF Core 10 release). When a provider supports a newer EF Core, add its package to that framework's group and its constant to that framework, and remove the framework from its excludes in `tests.yml`
+- EF Core 11: an index's `Properties` are `IPropertyBase` (they can be complex properties); the tests cast to `IProperty` (`ModelIndexTests`)
+- `System.Security.Cryptography.Pkcs` 9.0.23 is pinned on net9.0 and net10.0 only (tests, benchmarks): their SqlClient brings an older one with known vulnerabilities; EF Core 11's SqlClient brings 10.0.13, and the pin would be a downgrade (NU1605)
 
 ## Third-Party Code
 

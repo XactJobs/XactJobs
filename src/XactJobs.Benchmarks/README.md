@@ -86,7 +86,7 @@ XactJobs overhead                    ...
       --sqlserver "Server=127.0.0.1;User ID=sa;Password=Bench_pass1!;TrustServerCertificate=True"
   docker rm -f xactjobs-bench-mssql
   ```
-- `--mysql <connection string>` does the same on MySQL, with the official provider (MySql.EntityFrameworkCore): a new `bench_…` database for each drain, dropped at the end. The user needs to create and drop databases. For example:
+- `--mysql <connection string>` does the same on MySQL, with the official provider (MySql.EntityFrameworkCore), on net9.0 and net10.0 only (it has no release for EF Core 11 yet): a new `bench_…` database for each drain, dropped at the end. The user needs to create and drop databases. For example:
 
   ```bash
   docker run -d --name xactjobs-bench-mysql -e MYSQL_ROOT_PASSWORD=bench -p 127.0.0.1:3306:3306 mysql:8.4.13

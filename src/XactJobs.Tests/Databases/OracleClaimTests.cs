@@ -1,3 +1,4 @@
+#if ORACLE // the provider isn't referenced where it doesn't support the framework's EF Core (see the project file)
 using Microsoft.EntityFrameworkCore;
 using Oracle.ManagedDataAccess.Client;
 using XactJobs.Internal.SqlDialects;
@@ -248,3 +249,4 @@ public sealed class OracleClaimTests(OracleFixture fixture) : IAsyncLifetime
         return new TestDbContext(options.Options);
     }
 }
+#endif

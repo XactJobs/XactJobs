@@ -3,8 +3,8 @@ title: Databases
 description: Notes per database, from versions and providers to isolation levels, PostgreSQL autovacuum, Oracle 12c+, and several apps in one database.
 ---
 
-XactJobs supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite, with EF Core 9 on .NET 8 and 9, and EF Core 10 on .NET 10. Your
-database provider has to support that version. The core is tested on all five databases, with an integration test suite running against
+XactJobs supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite, with EF Core 9 on .NET 8 and 9, EF Core 10 on .NET 10, and EF
+Core 11 on .NET 11. Your database provider has to support that version. On .NET 11, MySQL and Oracle have no EF Core 11 provider yet (MySQL's official provider only has a preview, built against an EF Core 11 preview): use .NET 10 for them until their providers support EF Core 11. The core is tested on all five databases, with an integration test suite running against
 each one (SQLite in-process, the others in containers).
 
 | Database | XactJobs' tables | Install script |
@@ -59,8 +59,9 @@ The provider depends on the version of .NET:
 | .NET 8 | `Pomelo.EntityFrameworkCore.MySql` |
 | .NET 9 | `Pomelo.EntityFrameworkCore.MySql` or `MySql.EntityFrameworkCore` |
 | .NET 10 | `MySql.EntityFrameworkCore` |
+| .NET 11 | none yet: `MySql.EntityFrameworkCore` only has a preview for EF Core 11 |
 
-Pomelo doesn't support EF Core 10 yet, and on .NET 8 the official provider only supports EF Core 8. These combinations build, but fail at runtime.
+Pomelo doesn't support EF Core 10 or 11 yet, and on .NET 8 the official provider only supports EF Core 8. These combinations build, but fail at runtime.
 
 **With the official provider (`MySql.EntityFrameworkCore`), `SaveChanges` doesn't start a transaction on its own.** If a statement fails,
 the ones before it stay committed. This can break the main promise of XactJobs in your own code: for example, a job can be saved without

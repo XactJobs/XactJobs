@@ -2,7 +2,7 @@
 
   <!-- periodic jobs defined with [XactPeriodicJob], for the tests' assembly scan: only valid ones -->
   <PropertyGroup>
-    <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>

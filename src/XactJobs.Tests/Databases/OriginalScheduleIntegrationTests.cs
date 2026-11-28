@@ -4,10 +4,12 @@ namespace XactJobs.Tests.Databases;
 
 // The class names start with the database, so a filter like "XactJobs.Tests.Databases.Oracle" runs all the suites of one database.
 
+#if MYSQL
 [Collection(OfficialMySqlCollection.Name)]
 public sealed class OfficialMySqlOriginalScheduleTests(OfficialMySqlFixture fixture) : OriginalScheduleIntegrationTests(fixture);
+#endif
 
-#if !NET10_0_OR_GREATER // Pomelo doesn't support EF Core 10 yet
+#if POMELO
 [Collection(PomeloMySqlCollection.Name)]
 public sealed class PomeloMySqlOriginalScheduleTests(PomeloMySqlFixture fixture) : OriginalScheduleIntegrationTests(fixture);
 #endif
@@ -15,8 +17,10 @@ public sealed class PomeloMySqlOriginalScheduleTests(PomeloMySqlFixture fixture)
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerOriginalScheduleTests(SqlServerFixture fixture) : OriginalScheduleIntegrationTests(fixture);
 
+#if ORACLE
 [Collection(OracleCollection.Name)]
 public sealed class OracleOriginalScheduleTests(OracleFixture fixture) : OriginalScheduleIntegrationTests(fixture);
+#endif
 
 [Collection(Postgres16Collection.Name)]
 public sealed class Postgres16OriginalScheduleTests(Postgres16Fixture fixture) : OriginalScheduleIntegrationTests(fixture);

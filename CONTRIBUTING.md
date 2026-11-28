@@ -30,14 +30,14 @@ dotnet build src/XactJobs.Tests/XactJobs.Tests.csproj
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName!~XactJobs.Tests.Databases&FullyQualifiedName!~XactJobs.Tests.Postgres"
 dotnet test -f net9.0 src/XactJobs.UI.Tests/XactJobs.UI.Tests.csproj
 
-# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql, PomeloMySql (net9.0 only), SqlServer, Oracle
+# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net9.0 only), SqlServer, Oracle (not net11.0)
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Databases.SqlServer"
 
 # and the PostgreSQL-only tests of one version
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Postgres.Postgres16"
 ```
 
-Then the same with `-f net10.0` (EF Core 10). A pull request runs all of them on GitHub, each suite on its own runner,
+Then the same with `-f net10.0` (EF Core 10) and `-f net11.0` (EF Core 11). A pull request runs all of them on GitHub, each suite on its own runner,
 so it's fine to run only the databases your change touches.
 
 A fix comes with a test that fails without it. A change to the behavior of the workers, the claims or the SQL needs
