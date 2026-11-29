@@ -1,4 +1,4 @@
-# XactJobs
+﻿# XactJobs
 XactJobs lets you schedule and run background jobs **with full database transaction support** using EntityFrameworkCore. 
 Jobs are saved alongside your business data and only execute if your transaction commits - no more “ghost” jobs on rollback.
 
@@ -825,6 +825,21 @@ builder.Services.AddXactJobs<UserDbContext>(options => options.WithWorkerGate<Ac
 Every worker of every queue asks it before each claim, also when woken by a notification or a finished batch. False claims nothing until the next
 poll; the jobs the worker holds or runs finish as usual. An exception counts as false and is logged, and each worker logs when its gate
 closes and opens again. The details are on the website: [Worker gate](https://xactjobs.com/docs/queues-and-polling/#worker-gate).
+
+## Hosts
+Some jobs can only run on some machines, e.g. the ones that reach a file share. `OnHosts` limits a job to the hosts whose workers may
+claim it, and `NotOnHosts` keeps it off some hosts. Each process is a host: its machine name, or the id set with `WithHostId`.
+
+```csharp
+dbContext.JobEnqueue<ScanImporter>(x => x.Import(batchId)).OnHosts("scan-01", "scan-02");
+dbContext.JobEnqueue<ReportBuilder>(x => x.Build(reportId)).NotOnHosts("app-03");
+
+// a periodic job: on its schedule
+options.WithPeriodicJob<ScanImporter>(x => x.ImportAll(), "scan_import", new XactCronSchedule("0 */10 * * * *").OnHosts("scan-01"));
+```
+
+The claims filter on the host, so a host never leases a job it may not run, and a job no running host may claim waits. Retries keep the
+hosts. The details are on the website: [Hosts](https://xactjobs.com/docs/queues-and-polling/#hosts).
 
 ## Throughput
 On a Hetzner Cloud CX33 (cost-optimized, 4 shared vCPUs, AMD EPYC Rome, 8 GB of RAM), with PostgreSQL 16 in a container on the same machine
