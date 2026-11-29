@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025 XactJobs
+// Copyright (c) 2025 XactJobs
 // Licensed under the MIT License. See LICENSE in the repository root.
 
 using System.Buffers;

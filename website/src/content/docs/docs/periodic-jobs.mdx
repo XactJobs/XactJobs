@@ -1,4 +1,4 @@
-﻿---
+---
 title: Periodic jobs
 description: Recurring jobs on cron schedules, from attributes, the options or code, safe on many nodes, with state between runs, reconciliation, pause and resume.
 ---
@@ -238,7 +238,7 @@ options.WithPeriodicJob<ScanImporter>(
   invalid host id, with the attribute's other problems.
 - The schedule's `OnHosts` and `NotOnHosts` return a copy of it, so they also go into `JobEnsurePeriodic` and the options' `PeriodicJobs`.
 - The hosts are part of the definition: a change makes a new version, whose next run has the new hosts. The pending run of the old
-  version keeps its hosts, and is skipped by the first host that may claim it.
+  version is deleted, also when none of its hosts is left to claim it.
 
 ## Several nodes
 
@@ -254,8 +254,9 @@ for active periodic jobs without a pending run, and schedules their next run. So
 and rows added directly to the periodic job table are picked up. They need a valid cron expression, and the same type name, method name
 and arguments format that XactJobs writes. The run happens at the next time on the cron schedule: missed runs are not caught up.
 
-After a periodic job is deleted, or its definition changes, the pending run of the old definition stays in the table until its scheduled
-time. A worker then skips it, adding a `Skipped` row to the history.
+After a periodic job is deleted, its pending run stays in the table until its scheduled time. A worker then skips it, adding a `Skipped`
+row to the history. When its definition changes, the pending runs of the old definition are deleted, as pausing deletes them: a running
+one finishes, and schedules no next run.
 
 ## One pending run
 

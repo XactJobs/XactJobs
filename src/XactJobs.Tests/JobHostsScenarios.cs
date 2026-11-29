@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using XactJobs.Internal;
 using XactJobs.UI.Services;
 using XactJobs.UI.Services.Models;
@@ -38,7 +38,10 @@ public sealed class JobHostsScenarios(Action<DbContextOptionsBuilder> configure)
 
             await using (var db = CreateDb())
             {
-                var jobs = Cases.Select(c => (c.Name, Job: c.Hosts(db.JobEnqueue<HostsJob>(x => x.Run(c.Name), queue)))).ToList();
+                // due by the database's clock too, which can lag the app's by milliseconds (SQL Server on Linux)
+                var dueAt = DateTime.UtcNow.AddSeconds(-5);
+
+                var jobs = Cases.Select(c => (c.Name, Job: c.Hosts(db.JobScheduleAt<HostsJob>(x => x.Run(c.Name), dueAt, queue)))).ToList();
 
                 await db.SaveChangesAsync();
 
@@ -189,8 +192,10 @@ public sealed class JobHostsScenarios(Action<DbContextOptionsBuilder> configure)
             Assert.NotEqual(version, periodicJob.Version);
             Assert.Equal((";host-b;", (string?)null), (periodicJob.HostsAllowed, periodicJob.HostsForbidden));
 
-            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == periodicJob.Version);
+            // the old version's run is deleted: only host-a could claim it, which may be gone
+            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id);
 
+            Assert.Equal(periodicJob.Version, run.PeriodicJobVersion);
             Assert.Equal((";host-b;", (string?)null), (run.HostsAllowed, run.HostsForbidden));
 
             // the chain of runs got lost: the dashboard's Trigger starts it again

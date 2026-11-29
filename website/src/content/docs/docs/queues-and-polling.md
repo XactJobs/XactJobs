@@ -1,4 +1,4 @@
-﻿---
+---
 title: Queues and polling
 description: Isolated queues with their own workers, how workers poll and pick up batches of jobs, BatchSize, waking the workers after a commit, and low latency across processes.
 ---

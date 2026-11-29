@@ -1,4 +1,4 @@
-﻿namespace XactJobs.UI.Services.Models;
+namespace XactJobs.UI.Services.Models;
 
 public record PeriodicJobDto
 {
