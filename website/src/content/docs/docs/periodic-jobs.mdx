@@ -1,4 +1,4 @@
----
+﻿---
 title: Periodic jobs
 description: Recurring jobs on cron schedules, from attributes, the options or code, safe on many nodes, with state between runs, reconciliation, pause and resume.
 ---
@@ -211,6 +211,23 @@ them match. Each of them can be a list in parentheses:
 - The list is stored normalized: no spaces in an item, its parts in the order date, day, time, the days in capitals. So a list that
   differs only in those doesn't count as a change (the order of the items and of the values in a list does).
 - Movable holidays (Easter...) are dates once, per year. For anything else, a [job filter can skip runs](../filters/#skipping-a-run).
+
+## Hosts
+
+A periodic job that only some machines can run gets its [hosts](../queues-and-polling/#hosts) on its schedule, and each of its runs gets
+them:
+
+```csharp
+options.WithPeriodicJob<ScanImporter>(
+    x => x.ImportAll(CancellationToken.None),
+    "scan_import",
+    new XactCronSchedule("0 */10 * * * *").OnHosts("scan-01", "scan-02"));
+```
+
+- `OnHosts` and `NotOnHosts` return a copy of the schedule, so they also go into `JobEnsurePeriodic` and the options' `PeriodicJobs`. The
+  attribute has no hosts.
+- The hosts are part of the definition: a change makes a new version, whose next run has the new hosts. The pending run of the old
+  version keeps its hosts, and is skipped by the first host that may claim it.
 
 ## Several nodes
 

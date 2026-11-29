@@ -1,4 +1,4 @@
-# AGENTS.md
+﻿# AGENTS.md
 
 This file provides guidance to coding agents (and people) working with code in this repository.
 
@@ -239,6 +239,12 @@ XactJobs is a .NET library for background job processing with full database tran
 
 - `IXactJobsWorkerGate` (`WithWorkerGate<T>()`, `XactJobsOptions.WorkerGate`, all the queues): a singleton (`TryAddSingleton`, so the app's own registration wins), resolved once by the dispatcher and passed to every runner. `PollUntilStoppedAsync` asks it (`CanClaimAsync`) right before `ClaimAndStartJobsAsync`, after the free-slots check, so every claim goes through it: the polling interval, notifications and continuation wakes, a backlog. False: `lastPollFilledSlots = false`, so the worker waits for its next poll. Only claims stop: held jobs run, the lease timer extends them
 - An exception counts as false and is logged (not while stopping: then it ends the loop like any cancellation). Each runner logs when the answer changes (it starts open, so a first false is logged). No gate: one null check per poll. `SqliteWorkerGateTests`
+
+### Hosts of Jobs
+
+- `XactJob.OnHosts`/`NotOnHosts` (before the save, like `ContinueWith`: `AddedTo` and the entity state) and `XactCronSchedule.OnHosts`/`NotOnHosts` (a copy of the schedule, so every periodic API takes them; part of the periodic definition, `IsCompatibleWith`: a change is a new version; each run gets them: `ScheduleNextRun`, the dashboard's Trigger). `Internal/XactJobHosts` normalizes them: lowercase, trimmed, without duplicates, ordered, stored as `;host-a;host-b;` (`hosts_allowed`, `hosts_forbidden`, v1.0.0, at most 2000 characters, on the job, history and periodic tables; not indexed). An id can't be empty or contain `;`; an empty list is refused
+- The host id: `XactJobsOptions.HostId` (`WithHostId`, all the queues), else `Environment.MachineName`, resolved by the dispatcher (`ResolveHostId`, checked in `AddXactJobs`) and passed to each runner. Every dialect's claims (jobs and continuations) filter on `;id;` with the database's position function (`strpos`, `CHARINDEX`, `LOCATE`, `INSTR`, `instr`: no wildcards, whole names), passed twice (two parameters: ODP.NET binds by position), right after the queue's parameters, so the placeholders stay in order (`SqlDialectLeaseSqlTests`). Both conditions need their `IS NULL OR`: a `NOT` on a null list is null, and would never claim the job. The dialects' `hostId` parameter is optional: null is this machine (the tests)
+- Retries keep them (same row), the history copies them (`CreateFromJob`, the dashboard's Cancel), the dashboard's Retry too; the dashboard shows a badge (`_HostsBadge`). Older workers ignore them. `JobHostsScenarios` runs on every database, `SqliteJobHostsTests`
 
 ### Notifications
 

@@ -1,4 +1,4 @@
----
+﻿---
 title: Configuration
 description: Every option of AddXactJobs, the queues, the model configuration and the dashboard, with its default.
 ---
@@ -53,6 +53,7 @@ these defaults, not from the default queue's settings.
 | `WithJobFilter<T>()` | none | Runs an `IXactJobFilter` around every job, the first one added outermost: see [Job filters](../filters/) |
 | `WithJobFailureHandler<T>()` | none | Tells an `IXactJobFailureHandler` when a job has failed for good: see [Failure handlers](../filters/#failure-handlers) |
 | `WithUnresolvedJobGracePeriodInHours(hours)` | 24 | Hours from a job's original scheduled time during which a worker that doesn't have the job's type or method puts it back for another node instead of failing it. 0 fails it at once. See [Rolling deployments](../jobs/#rolling-deployments) |
+| `WithHostId(hostId)` | the machine name | The id of this host: its workers only claim the jobs that may run on it (`OnHosts`, `NotOnHosts`). See [Hosts](../queues-and-polling/#hosts) |
 | `WithWorkerGate<T>()` | none | Asks an `IXactJobsWorkerGate` before every claim whether this node's workers may claim jobs: see [Worker gate](../queues-and-polling/#worker-gate) |
 | `WithNotifier<T>()` | `XactJobsNotifier` | Registers a subclass of `XactJobsNotifier` as a singleton, resolved both as `XactJobsNotifier` and as `T` (one instance), unless the app registered a notifier itself. E.g. one that also signals other processes: see [Low latency across processes](../queues-and-polling/#low-latency-across-processes) |
 | `WithNotificationListener<T>()` | none | Runs a `XactJobsNotificationListener`, which receives the signals of other processes and wakes this process's workers |

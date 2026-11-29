@@ -121,6 +121,46 @@ builder.Services.AddXactJobs<UserDbContext>(options => options.WithWorkerGate<Ac
 - A worker logs when its gate closes, and when it opens again.
 - It's a singleton, registered by `WithWorkerGate` unless the app registered it. Without a gate, the workers always claim, as before.
 
+## Hosts
+
+Some jobs can only run on some machines: one reaches a file share, a printer or a partner's network that the others can't. `OnHosts`
+limits a job to the hosts whose workers may claim it, and `NotOnHosts` keeps it off some hosts. Where the names come from is up to the
+app, e.g. its configuration:
+
+```csharp
+dbContext.JobEnqueue<ScanImporter>(x => x.Import(batchId))
+    .OnHosts(configuration.GetSection("Jobs:ScanHosts").Get<string[]>() ?? []);
+
+dbContext.JobEnqueue<ReportBuilder>(x => x.Build(reportId))
+    .NotOnHosts("app-03");
+
+await dbContext.SaveChangesAsync();
+```
+
+Each process is a host, with an id: its machine name, or the one it's given, e.g. from its own configuration:
+
+```csharp
+builder.Services.AddXactJobs<UserDbContext>(options => options.WithHostId(builder.Configuration["Jobs:HostId"] ?? Environment.MachineName));
+```
+
+- A host's workers claim a job only if the host is one of the job's allowed hosts (or the job has none), and not one of its forbidden
+  hosts. The claims of every database filter on it, so a host never leases a job it may not run. A job that no running host may claim
+  waits: it isn't failed. Each host logs its id when its workers start, and the dashboard shows each job's hosts.
+- Host ids are compared without case, as whole names (`app-1` isn't `app-10`). An id can't be empty or contain `;`, and a list has at
+  most 2000 characters: it's stored as `;app-01;app-02;`. `OnHosts` and `NotOnHosts` replace the list set before.
+- They're set on a job before `SaveChanges`: one from `JobEnqueue`, `JobScheduleAt`, `JobScheduleIn` or `ContinueWith`, or one of a
+  batch's `Jobs`. A continuation has its own hosts. Retries keep them, and so do the history and the dashboard's *Retry*.
+- A periodic job gets them on its schedule, and each run gets them: `new XactCronSchedule(Cron.Daily()).OnHosts("app-01")` (see
+  [Periodic jobs](../periodic-jobs/#hosts)).
+- Where machine names change (containers, pods), give each host its id with `WithHostId`. Hosts with the same id are interchangeable:
+  they run the same jobs.
+- The jobs keep the names they were enqueued with. When a machine is replaced by one with another name, the jobs allowed only on the old
+  one wait, and a list that forbids it no longer matters.
+- The lists aren't indexed: a claim reads past the due jobs of its queue that its host may not run. A few of them don't matter, but
+  thousands of due jobs that no running host may claim make every claim of that queue read them. For many jobs of a kind that only some
+  hosts run, an [isolated queue](#isolated-queues) that only those hosts configure is the better tool.
+- The [worker gate](#worker-gate) stops all of a host's claims, at run time; a job's hosts decide which hosts may claim that job.
+
 ## Waking the workers
 
 A job enqueued to run now waits for the next poll. To start it right away, call `XactJobsNotifier.NotifyAsync` after the commit: it wakes
