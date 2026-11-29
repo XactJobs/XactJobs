@@ -38,6 +38,7 @@ builder.Services.AddXactJobs<AppDbContext>(options =>
   parameters from the services), not generic, and returns void or a Task.
 - Its parameters can be a `CancellationToken`, an `XactJobContext`, and one string, which gets `Config` (null if it isn't set).
 - `Queue` is the default queue if it isn't set, or an isolated queue, which must be configured.
+- `TimeZone`, `Exclusions`, `OnHosts` and `NotOnHosts`: see [Time zones](#time-zones), [Exclusions](#exclusions) and [Hosts](#hosts).
 - Attribute arguments must be constants: `CronExpressions` has the common schedules (`EverySecond`, `EveryMinute`, `Hourly`, `Daily`,
   `Weekly`, `Monthly`), and any [cron expression](#cron-expressions) can be written as a string.
 - `AddXactJobs` checks them, and throws with all the problems it finds: a method that can't be a job, an invalid cron expression, an id
@@ -214,18 +215,28 @@ them match. Each of them can be a list in parentheses:
 
 ## Hosts
 
-A periodic job that only some machines can run gets its [hosts](../queues-and-polling/#hosts) on its schedule, and each of its runs gets
-them:
+A periodic job that only some machines can run gets its [hosts](../queues-and-polling/#hosts) on its attribute, or on its schedule, and
+each of its runs gets them:
 
 ```csharp
+public class ScanImporter
+{
+    [XactPeriodicJob("scan_import", "0 */10 * * * *", OnHosts = ["scan-01", "scan-02"])]
+    public Task ImportAllAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    [XactPeriodicJob("scan_cleanup", CronExpressions.Daily, NotOnHosts = ["app-03"])]
+    public Task CleanupAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
+
 options.WithPeriodicJob<ScanImporter>(
-    x => x.ImportAll(CancellationToken.None),
+    x => x.ImportAllAsync(CancellationToken.None),
     "scan_import",
     new XactCronSchedule("0 */10 * * * *").OnHosts("scan-01", "scan-02"));
 ```
 
-- `OnHosts` and `NotOnHosts` return a copy of the schedule, so they also go into `JobEnsurePeriodic` and the options' `PeriodicJobs`. The
-  attribute has no hosts.
+- The attribute's `OnHosts` and `NotOnHosts` give the same definition as the schedule's. `AddXactJobs` refuses an empty list or an
+  invalid host id, with the attribute's other problems.
+- The schedule's `OnHosts` and `NotOnHosts` return a copy of it, so they also go into `JobEnsurePeriodic` and the options' `PeriodicJobs`.
 - The hosts are part of the definition: a change makes a new version, whose next run has the new hosts. The pending run of the old
   version keeps its hosts, and is skipped by the first host that may claim it.
 

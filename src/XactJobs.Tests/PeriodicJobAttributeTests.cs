@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -110,6 +110,8 @@ public class PeriodicJobAttributeTests : IAsyncLifetime
     [InlineData(typeof(UnknownTimeZone), "unknown time zone 'Nowhere/Atlantis'")]
     [InlineData(typeof(InvalidExclusions), "invalid exclusions 'christmas'")]
     [InlineData(typeof(ExclusionsLeavingNoTime), "invalid exclusions '00:00-01:00'")]
+    [InlineData(typeof(HostWithSeparator), "invalid OnHosts: The host id 'a;b' contains ';'")]
+    [InlineData(typeof(NoHosts), "invalid NotOnHosts: The list of hosts is empty")]
     [InlineData(typeof(EmptyId), "the id is empty")]
     [InlineData(typeof(DuplicateId), "the id is also on")]
     public void Find_RefusesWhatCantBeAPeriodicJob(Type type, string error)
@@ -149,6 +151,21 @@ public class PeriodicJobAttributeTests : IAsyncLifetime
         var stored = XactJobSerializer.FromExpressionPeriodic(definition.JobExpression, definition.Id, definition.Schedule, null);
 
         Assert.Equal("12-25, 12-26, 12:00-13:00", stored.Exclusions);
+    }
+
+    [Fact]
+    public void Find_GivesTheScheduleItsHosts_AsWithPeriodicJob()
+    {
+        var errors = new List<string>();
+
+        var definition = Assert.Single(XactPeriodicJobScanner.Find([typeof(OnSomeHosts)], errors));
+
+        Assert.Empty(errors);
+        Assert.Equal(new XactCronSchedule(CronExpressions.Daily).OnHosts("scan-01", "scan-02").NotOnHosts("scan-03"), definition.Schedule);
+
+        var stored = XactJobSerializer.FromExpressionPeriodic(definition.JobExpression, definition.Id, definition.Schedule, null);
+
+        Assert.Equal((";scan-01;scan-02;", ";scan-03;"), (stored.HostsAllowed, stored.HostsForbidden));
     }
 
     [Fact]
@@ -325,6 +342,24 @@ public class PeriodicJobAttributeTests : IAsyncLifetime
     private sealed class WithExclusions
     {
         [XactPeriodicJob("with_exclusions", CronExpressions.Daily, Exclusions = Holidays + ", 12:00-13:00")]
+        public void Run() { }
+    }
+
+    private sealed class OnSomeHosts
+    {
+        [XactPeriodicJob("on_some_hosts", CronExpressions.Daily, OnHosts = ["Scan-02", "scan-01"], NotOnHosts = ["scan-03"])]
+        public void Run() { }
+    }
+
+    private sealed class HostWithSeparator
+    {
+        [XactPeriodicJob("host_with_separator", CronExpressions.Daily, OnHosts = ["a;b"])]
+        public void Run() { }
+    }
+
+    private sealed class NoHosts
+    {
+        [XactPeriodicJob("no_hosts", CronExpressions.Daily, NotOnHosts = [])]
         public void Run() { }
     }
 

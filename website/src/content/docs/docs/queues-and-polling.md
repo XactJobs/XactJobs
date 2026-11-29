@@ -1,4 +1,4 @@
----
+﻿---
 title: Queues and polling
 description: Isolated queues with their own workers, how workers poll and pick up batches of jobs, BatchSize, waking the workers after a commit, and low latency across processes.
 ---
@@ -150,8 +150,8 @@ builder.Services.AddXactJobs<UserDbContext>(options => options.WithHostId(builde
   most 2000 characters: it's stored as `;app-01;app-02;`. `OnHosts` and `NotOnHosts` replace the list set before.
 - They're set on a job before `SaveChanges`: one from `JobEnqueue`, `JobScheduleAt`, `JobScheduleIn` or `ContinueWith`, or one of a
   batch's `Jobs`. A continuation has its own hosts. Retries keep them, and so do the history and the dashboard's *Retry*.
-- A periodic job gets them on its schedule, and each run gets them: `new XactCronSchedule(Cron.Daily()).OnHosts("app-01")` (see
-  [Periodic jobs](../periodic-jobs/#hosts)).
+- A periodic job gets them on its attribute (`OnHosts = ["app-01"]`) or its schedule
+  (`new XactCronSchedule(Cron.Daily()).OnHosts("app-01")`), and each run gets them (see [Periodic jobs](../periodic-jobs/#hosts)).
 - Where machine names change (containers, pods), give each host its id with `WithHostId`. Hosts with the same id are interchangeable:
   they run the same jobs.
 - The jobs keep the names they were enqueued with. When a machine is replaced by one with another name, the jobs allowed only on the old
