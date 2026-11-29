@@ -27,7 +27,7 @@ CREATE TABLE `xact_jobs_job` (
   `originally_scheduled_at` datetime(6) NULL,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   `trace_parent` longtext CHARACTER SET utf8mb4 NULL,
-  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none): lowercase host ids
   `hosts_allowed` varchar(2000) CHARACTER SET utf8mb4 NULL,
   `hosts_forbidden` varchar(2000) CHARACTER SET utf8mb4 NULL,
   CONSTRAINT `pk_job` PRIMARY KEY (`queue`, `scheduled_at`, `id`),

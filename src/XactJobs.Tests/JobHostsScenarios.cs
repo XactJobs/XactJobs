@@ -107,7 +107,10 @@ public sealed class JobHostsScenarios(Action<DbContextOptionsBuilder> configure)
 
         await using (var db = CreateDb())
         {
-            var result = await new XactJobsUIService<TestDbContext>(db).CancelJobAsync(JobKey.Of(job), cancelledBy: null);
+            // the key as the database stored it, as the dashboard reads it: Oracle keeps whole microseconds of the scheduled time
+            var stored = await db.Jobs.AsNoTracking().SingleAsync(j => j.Queue == queue && j.Id == job.Id);
+
+            var result = await new XactJobsUIService<TestDbContext>(db).CancelJobAsync(JobKey.Of(stored), cancelledBy: null);
 
             Assert.Equal(ActionStatus.Done, result.Status);
         }
