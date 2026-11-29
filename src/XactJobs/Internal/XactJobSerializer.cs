@@ -1,4 +1,4 @@
-// Copyright (c) 2025 XactJobs
+﻿// Copyright (c) 2025 XactJobs
 // Licensed under the MIT License. See LICENSE in the repository root.
 
 using System.Buffers;
@@ -86,7 +86,11 @@ namespace XactJobs.Internal
                                        isActive: true,
                                        XactJobPeriodic.NewVersion(),
                                        schedule.TimeZone,
-                                       schedule.Exclusions);
+                                       schedule.Exclusions)
+            {
+                HostsAllowed = schedule.HostsAllowed,
+                HostsForbidden = schedule.HostsForbidden
+            };
         }
 
         /// <summary>

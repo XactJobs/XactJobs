@@ -1,4 +1,10 @@
 ﻿#nullable enable
+XactJobs.XactCronSchedule.HostsAllowed.get -> string?
+XactJobs.XactCronSchedule.HostsForbidden.get -> string?
+XactJobs.XactCronSchedule.NotOnHosts(params string![]! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.NotOnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.OnHosts(params string![]! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.OnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactCronSchedule
 XactJobs.XactJob.NotOnHosts(params string![]! hostIds) -> XactJobs.XactJob!
 XactJobs.XactJob.NotOnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactJob!
 XactJobs.XactJob.OnHosts(params string![]! hostIds) -> XactJobs.XactJob!
@@ -7,6 +13,8 @@ XactJobs.XactJobBase.HostsAllowed.get -> string?
 XactJobs.XactJobBase.HostsAllowed.init -> void
 XactJobs.XactJobBase.HostsForbidden.get -> string?
 XactJobs.XactJobBase.HostsForbidden.init -> void
+XactJobs.XactJobPeriodic.HostsAllowed.get -> string?
+XactJobs.XactJobPeriodic.HostsForbidden.get -> string?
 XactJobs.XactJobsOptions<TDbContext>.HostId.get -> string?
 XactJobs.XactJobsOptions<TDbContext>.HostId.set -> void
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithHostId(string! hostId) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!

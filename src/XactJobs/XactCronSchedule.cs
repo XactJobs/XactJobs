@@ -68,6 +68,36 @@ namespace XactJobs
             }
         }
 
+        /// <summary>
+        /// The only hosts whose workers may claim the job's runs, as <see cref="XactJobBase.HostsAllowed"/> stores them, or null for any
+        /// host. Set with <see cref="OnHosts(IEnumerable{string})"/>. Part of the definition: a change makes a new version.
+        /// </summary>
+        public string? HostsAllowed { get; private init; }
+
+        /// <summary>
+        /// The hosts whose workers must not claim the job's runs, as <see cref="XactJobBase.HostsForbidden"/> stores them, or null. Set
+        /// with <see cref="NotOnHosts(IEnumerable{string})"/>. Part of the definition: a change makes a new version.
+        /// </summary>
+        public string? HostsForbidden { get; private init; }
+
+        /// <summary>
+        /// This schedule, with the only hosts whose workers may claim the job's runs: see <see cref="XactJob.OnHosts(IEnumerable{string})"/>.
+        /// Replaces the hosts set before. E.g. <c>new XactCronSchedule(Cron.Daily()).OnHosts("app-01")</c>.
+        /// </summary>
+        public XactCronSchedule OnHosts(IEnumerable<string> hostIds) => this with { HostsAllowed = Internal.XactJobHosts.ToList(hostIds, nameof(hostIds)) };
+
+        /// <inheritdoc cref="OnHosts(IEnumerable{string})"/>
+        public XactCronSchedule OnHosts(params string[] hostIds) => OnHosts((IEnumerable<string>)hostIds);
+
+        /// <summary>
+        /// This schedule, with the hosts whose workers must not claim the job's runs: see <see cref="XactJob.NotOnHosts(IEnumerable{string})"/>.
+        /// Replaces the hosts set before.
+        /// </summary>
+        public XactCronSchedule NotOnHosts(IEnumerable<string> hostIds) => this with { HostsForbidden = Internal.XactJobHosts.ToList(hostIds, nameof(hostIds)) };
+
+        /// <inheritdoc cref="NotOnHosts(IEnumerable{string})"/>
+        public XactCronSchedule NotOnHosts(params string[] hostIds) => NotOnHosts((IEnumerable<string>)hostIds);
+
         /// <param name="cronExpression">Six fields, starting with the seconds, e.g. one of <see cref="Cron"/>'s.</param>
         /// <param name="timeZone">
         /// The time zone's id, or null for UTC. An IANA id (e.g. Europe/Zagreb), or a Windows one, which is stored as its IANA id when
@@ -99,7 +129,11 @@ namespace XactJobs
         {
             var schedule = TimeZone == null ? CronExpression : $"{CronExpression} ({TimeZone})";
 
-            return Exclusions == null ? schedule : $"{schedule}, except {Exclusions}";
+            if (Exclusions != null) schedule = $"{schedule}, except {Exclusions}";
+            if (HostsAllowed != null) schedule = $"{schedule}, on hosts {HostsAllowed}";
+            if (HostsForbidden != null) schedule = $"{schedule}, not on hosts {HostsForbidden}";
+
+            return schedule;
         }
     }
 }

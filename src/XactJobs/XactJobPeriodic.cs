@@ -41,6 +41,18 @@ namespace XactJobs
         public string? Exclusions { get; private set; }
 
         /// <summary>
+        /// The only hosts whose workers may claim the job's runs, or null for any host: see <see cref="XactCronSchedule.OnHosts(IEnumerable{string})"/>.
+        /// Each run gets it (<see cref="XactJobBase.HostsAllowed"/>). Part of the definition: a change makes a new version.
+        /// </summary>
+        public string? HostsAllowed { get; internal set; }
+
+        /// <summary>
+        /// The hosts whose workers must not claim the job's runs, or null: see <see cref="XactCronSchedule.NotOnHosts(IEnumerable{string})"/>.
+        /// Each run gets it (<see cref="XactJobBase.HostsForbidden"/>). Part of the definition: a change makes a new version.
+        /// </summary>
+        public string? HostsForbidden { get; internal set; }
+
+        /// <summary>
         /// Assembly qualified name of the declaring type
         /// </summary>
         public string TypeName { get; private set; }
@@ -119,6 +131,8 @@ namespace XactJobs
             CronExpression = job.CronExpression;
             TimeZone = job.TimeZone;
             Exclusions = job.Exclusions;
+            HostsAllowed = job.HostsAllowed;
+            HostsForbidden = job.HostsForbidden;
             Queue = job.Queue;
 
             var previousVersion = Version;
@@ -145,6 +159,8 @@ namespace XactJobs
                 && MethodArgs == job.MethodArgs 
                 && CronExpression == job.CronExpression 
                 && TimeZone == job.TimeZone
+                && HostsAllowed == job.HostsAllowed
+                && HostsForbidden == job.HostsForbidden
                 && Queue == job.Queue;
         }
 

@@ -16,3 +16,13 @@ ALTER TABLE xact_jobs.job
 ALTER TABLE xact_jobs.job_history
   ADD COLUMN hosts_allowed character varying(2000),
   ADD COLUMN hosts_forbidden character varying(2000);
+
+-- ============================
+-- Table storing recurring jobs
+-- ============================
+
+-- The hosts whose workers may claim the job's runs, and the ones that must not, as in the job table (each run gets them).
+-- Part of the definition: a change makes a new version.
+ALTER TABLE xact_jobs.job_periodic
+  ADD COLUMN hosts_allowed character varying(2000),
+  ADD COLUMN hosts_forbidden character varying(2000);

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using XactJobs.Internal;
 using XactJobs.UI.Services;
 using XactJobs.UI.Services.Models;
@@ -131,6 +131,76 @@ public sealed class JobHostsScenarios(Action<DbContextOptionsBuilder> configure)
             Assert.NotEqual(job.Id, retried.Id);
             Assert.Equal(";host-a;host-b;", retried.HostsAllowed);
             Assert.Equal(";host-c;", retried.HostsForbidden);
+        }
+    }
+
+    /// <summary>
+    /// A periodic job's runs get its hosts: the first one, the next ones, and the dashboard's Trigger. The hosts are part of the
+    /// definition: a change makes a new version, whose run has the new hosts.
+    /// </summary>
+    public async Task PeriodicJob_RunsGetItsHosts_AndAChangeIsANewVersion()
+    {
+        const string id = "hosts-periodic";
+        const string queue = "hosts-periodic";
+
+        var schedule = new XactCronSchedule("0 0 * * * *").OnHosts("Host-A").NotOnHosts("host-c");
+
+        int version;
+
+        await using (var db = CreateDb())
+        {
+            db.JobEnsurePeriodic<HostsJob>(x => x.Run("periodic"), id, queue, schedule);
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb())
+        {
+            var periodicJob = await db.PeriodicJobs.AsNoTracking().SingleAsync(p => p.Id == id);
+            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id);
+
+            Assert.Equal((";host-a;", ";host-c;"), (periodicJob.HostsAllowed, periodicJob.HostsForbidden));
+            Assert.Equal((";host-a;", ";host-c;"), (run.HostsAllowed, run.HostsForbidden));
+
+            version = periodicJob.Version;
+
+            // the same hosts: the same definition
+            db.JobEnsurePeriodic<HostsJob>(x => x.Run("periodic"), id, queue, new XactCronSchedule("0 0 * * * *").NotOnHosts("HOST-C").OnHosts("host-a"));
+
+            await db.SaveChangesAsync();
+
+            Assert.Equal(version, (await db.PeriodicJobs.AsNoTracking().SingleAsync(p => p.Id == id)).Version);
+        }
+
+        await using (var db = CreateDb())
+        {
+            db.JobEnsurePeriodic<HostsJob>(x => x.Run("periodic"), id, queue, new XactCronSchedule("0 0 * * * *").OnHosts("host-b"));
+
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = CreateDb())
+        {
+            var periodicJob = await db.PeriodicJobs.AsNoTracking().SingleAsync(p => p.Id == id);
+
+            Assert.NotEqual(version, periodicJob.Version);
+            Assert.Equal((";host-b;", (string?)null), (periodicJob.HostsAllowed, periodicJob.HostsForbidden));
+
+            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == periodicJob.Version);
+
+            Assert.Equal((";host-b;", (string?)null), (run.HostsAllowed, run.HostsForbidden));
+
+            // the chain of runs got lost: the dashboard's Trigger starts it again
+            await db.Jobs.Where(j => j.Queue == queue && j.PeriodicJobId == id).ExecuteDeleteAsync();
+
+            Assert.Equal(ActionStatus.Done, (await new XactJobsUIService<TestDbContext>(db).TriggerPeriodicJobAsync(id)).Status);
+        }
+
+        await using (var db = CreateDb())
+        {
+            var triggered = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id);
+
+            Assert.Equal(";host-b;", triggered.HostsAllowed);
         }
     }
 
