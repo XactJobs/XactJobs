@@ -26,6 +26,9 @@ public static class ServiceCollectionExtensions
         // are reported by the scheduler, as before
         CheckPeriodicJobMethods(optionsBuilder.Options);
 
+        // an invalid host id (it can be set without the builder) fails here, not in the dispatcher
+        XactJobHosts.ResolveHostId(optionsBuilder.Options.HostId);
+
         services.AddSingleton(optionsBuilder.Options);
 
         CheckHookTypes(optionsBuilder.Options);

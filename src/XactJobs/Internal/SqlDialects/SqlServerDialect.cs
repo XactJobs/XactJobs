@@ -54,14 +54,16 @@ namespace XactJobs.Internal.SqlDialects
         public string ColAwaitsBatchId { get; } = "AwaitsBatchId";
         public string ColContinuationCondition { get; } = "ContinuationCondition";
         public string ColOriginallyScheduledAt { get; } = "OriginallyScheduledAt";
+        public string ColHostsAllowed { get; } = "HostsAllowed";
+        public string ColHostsForbidden { get; } = "HostsForbidden";
 
         public string DateTimeColumnType { get; } = "datetime2";
 
         public IsolationLevel? ClaimIsolationLevel { get; } = null;
 
-        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, hostId), cancellationToken);
         }
 
         // The claims set their isolation level: SqlClient's pool doesn't reset it (sp_reset_connection keeps it), so a connection an app
@@ -69,37 +71,37 @@ namespace XactJobs.Internal.SqlDialects
         // (error 650). In the same batch, so it costs no round trip.
         private const string ReadCommitted = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED;";
 
-        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds) => ($@"
+        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, string? hostId = null) => ($@"
 {ReadCommitted}
 WITH cte AS (
     SELECT TOP ({{0}}) [{ColId}], [{ColQueue}], [{ColScheduledAt}]
     FROM [{XactJobSchema}].[{XactJobTable}] WITH (UPDLOCK, READPAST, ROWLOCK)
     WHERE [{ColScheduledAt}] <= SYSUTCDATETIME()
       AND [{ColQueue}] = {{1}}
-      AND ([{ColLeasedUntil}] IS NULL OR [{ColLeasedUntil}] < SYSUTCDATETIME())
+      AND ([{ColLeasedUntil}] IS NULL OR [{ColLeasedUntil}] < SYSUTCDATETIME()){HostsFilter("", 2)}
     ORDER BY [{ColScheduledAt}]
 )
 UPDATE target
-SET [{ColLeaser}] = {{2}},
-    [{ColLeasedUntil}] = DATEADD(SECOND, {{3}}, SYSUTCDATETIME())
+SET [{ColLeaser}] = {{4}},
+    [{ColLeasedUntil}] = DATEADD(SECOND, {{5}}, SYSUTCDATETIME())
 OUTPUT inserted.*
 FROM [{XactJobSchema}].[{XactJobTable}] AS target
 INNER JOIN cte ON -- we need to join on the entire PK
     target.[{ColId}] = cte.[{ColId}]
     AND target.[{ColQueue}] = cte.[{ColQueue}]
     AND target.[{ColScheduledAt}] = cte.[{ColScheduledAt}]
-", [maxJobs, queueName ?? QueueNames.Default, leaser, leaseDurationInSeconds]);
+", [maxJobs, queueName ?? QueueNames.Default, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), leaser, leaseDurationInSeconds]);
 
-        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt, hostId), cancellationToken);
         }
 
         // The batch's jobs are read without READPAST, so a job that's being retried is waited for instead of skipped. HOLDLOCK locks the
         // range of the batch in its index until the claim commits: without it, locking READ COMMITTED (no snapshot isolation) reads row by
         // row, and can miss a row that a retry or Run now moves (the scheduled time is part of the key) to a place it already passed.
         // Only that batch's range: other batches and other jobs aren't blocked.
-        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt) => ($@"
+        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, string? hostId = null) => ($@"
 {ReadCommitted}
 WITH cte AS (
     SELECT TOP ({{0}}) c.[{ColId}], c.[{ColQueue}], c.[{ColScheduledAt}]
@@ -107,21 +109,28 @@ WITH cte AS (
     WHERE c.[{ColQueue}] = {{1}}
       AND c.[{ColScheduledAt}] = {{2}}
       AND c.[{ColAwaitsBatchId}] IS NOT NULL
-      AND (c.[{ColLeasedUntil}] IS NULL OR c.[{ColLeasedUntil}] < SYSUTCDATETIME())
+      AND (c.[{ColLeasedUntil}] IS NULL OR c.[{ColLeasedUntil}] < SYSUTCDATETIME()){HostsFilter("c.", 3)}
       AND NOT EXISTS (SELECT 1 FROM [{XactJobSchema}].[{XactJobTable}] AS b WITH (HOLDLOCK) WHERE b.[{ColBatchId}] = c.[{ColAwaitsBatchId}])
     ORDER BY c.[{ColId}]
 )
 UPDATE target
-SET [{ColLeaser}] = {{3}},
-    [{ColLeasedUntil}] = DATEADD(SECOND, {{4}}, SYSUTCDATETIME()),
-    [{ColOriginallyScheduledAt}] = COALESCE(target.[{ColOriginallyScheduledAt}], {{5}})
+SET [{ColLeaser}] = {{5}},
+    [{ColLeasedUntil}] = DATEADD(SECOND, {{6}}, SYSUTCDATETIME()),
+    [{ColOriginallyScheduledAt}] = COALESCE(target.[{ColOriginallyScheduledAt}], {{7}})
 OUTPUT inserted.*
 FROM [{XactJobSchema}].[{XactJobTable}] AS target
 INNER JOIN cte ON
     target.[{ColId}] = cte.[{ColId}]
     AND target.[{ColQueue}] = cte.[{ColQueue}]
     AND target.[{ColScheduledAt}] = cte.[{ColScheduledAt}]
-", [maxJobs, queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, leaser, leaseDurationInSeconds, claimedAt]);
+", [maxJobs, queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), leaser, leaseDurationInSeconds, claimedAt]);
+
+        /// <summary>
+        /// The jobs the host may run: its key (<see cref="XactJobHosts.Key"/>) is in parameter <paramref name="parameter"/> and the next one.
+        /// </summary>
+        private string HostsFilter(string prefix, int parameter) => $@"
+      AND ({prefix}[{ColHostsAllowed}] IS NULL OR CHARINDEX({{{parameter}}}, {prefix}[{ColHostsAllowed}]) > 0)
+      AND ({prefix}[{ColHostsForbidden}] IS NULL OR CHARINDEX({{{parameter + 1}}}, {prefix}[{ColHostsForbidden}]) = 0)";
 
         public (string Sql, object[] Parameters) GetExtendLeaseSql(Guid leaser, IReadOnlyCollection<XactJob> jobs, int leaseDurationInSeconds)
         {

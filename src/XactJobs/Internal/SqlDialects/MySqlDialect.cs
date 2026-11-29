@@ -48,6 +48,8 @@ namespace XactJobs.Internal.SqlDialects
         public string ColAwaitsBatchId { get; } = "awaits_batch_id";
         public string ColContinuationCondition { get; } = "continuation_condition";
         public string ColOriginallyScheduledAt { get; } = "originally_scheduled_at";
+        public string ColHostsAllowed { get; } = "hosts_allowed";
+        public string ColHostsForbidden { get; } = "hosts_forbidden";
 
         public string DateTimeColumnType { get; } = "datetime(6)";
 
@@ -58,26 +60,33 @@ namespace XactJobs.Internal.SqlDialects
         // nothing else, and the pool's connection reset, or the next transaction (MySqlConnector sets its level too), sets it back.
         public IsolationLevel? ClaimIsolationLevel { get; } = IsolationLevel.ReadCommitted;
 
-        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null)
         {
             return SqlDialectExtensions.ClaimJobsWithLockAsync(db,
                                                                ClaimIsolationLevel,
-                                                               GetLockJobsSql(queueName, maxJobs),
+                                                               GetLockJobsSql(queueName, maxJobs, hostId),
                                                                jobs => GetLeaseJobsSql(leaser, jobs, leaseDurationInSeconds),
                                                                cancellationToken);
         }
 
         // UTC_TIMESTAMP(6) keeps the fraction of a second: with plain UTC_TIMESTAMP a lease can be up to 1s too short
-        public (string Sql, object[] Parameters) GetLockJobsSql(string? queueName, int maxJobs) => ($@"
+        public (string Sql, object[] Parameters) GetLockJobsSql(string? queueName, int maxJobs, string? hostId = null) => ($@"
 SELECT *
 FROM {XactJobSchema}_{XactJobTable}
 WHERE {ColScheduledAt} <= UTC_TIMESTAMP(6)
   AND {ColQueue} = {{0}}
-  AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < UTC_TIMESTAMP(6))
+  AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < UTC_TIMESTAMP(6)){HostsFilter("", 1)}
 ORDER BY {ColScheduledAt}
-LIMIT {{1}}
+LIMIT {{3}}
 FOR UPDATE SKIP LOCKED
-", [queueName ?? QueueNames.Default, maxJobs]);
+", [queueName ?? QueueNames.Default, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs]);
+
+        /// <summary>
+        /// The jobs the host may run: its key (<see cref="XactJobHosts.Key"/>) is in parameter <paramref name="parameter"/> and the next one.
+        /// </summary>
+        private string HostsFilter(string prefix, int parameter) => $@"
+  AND ({prefix}{ColHostsAllowed} IS NULL OR LOCATE({{{parameter}}}, {prefix}{ColHostsAllowed}) > 0)
+  AND ({prefix}{ColHostsForbidden} IS NULL OR LOCATE({{{parameter + 1}}}, {prefix}{ColHostsForbidden}) = 0)";
 
         // The leaser is passed as a string, because the column is char(36).
         // For continuations, claimedAt sets their original time, if it isn't set yet (see ISqlDialect.ClaimContinuationsAsync).
@@ -105,28 +114,28 @@ WHERE {jobKeys}
 ", parameters.ToArray());
         }
 
-        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null)
         {
             return SqlDialectExtensions.ClaimJobsWithLockAsync(db,
                                                                ClaimIsolationLevel,
-                                                               GetLockContinuationsSql(queueName, maxJobs),
+                                                               GetLockContinuationsSql(queueName, maxJobs, hostId),
                                                                jobs => GetLeaseJobsSql(leaser, jobs, leaseDurationInSeconds, claimedAt),
                                                                cancellationToken);
         }
 
         // only the continuations are locked (FOR UPDATE OF c): the batch's jobs are a consistent read, which doesn't skip rows
-        public (string Sql, object[] Parameters) GetLockContinuationsSql(string? queueName, int maxJobs) => ($@"
+        public (string Sql, object[] Parameters) GetLockContinuationsSql(string? queueName, int maxJobs, string? hostId = null) => ($@"
 SELECT c.*
 FROM {XactJobSchema}_{XactJobTable} AS c
 WHERE c.{ColQueue} = {{0}}
   AND c.{ColScheduledAt} = {{1}}
   AND c.{ColAwaitsBatchId} IS NOT NULL
-  AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < UTC_TIMESTAMP(6))
+  AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < UTC_TIMESTAMP(6)){HostsFilter("c.", 2)}
   AND NOT EXISTS (SELECT 1 FROM {XactJobSchema}_{XactJobTable} AS b WHERE b.{ColBatchId} = c.{ColAwaitsBatchId})
 ORDER BY c.{ColId}
-LIMIT {{2}}
+LIMIT {{4}}
 FOR UPDATE OF c SKIP LOCKED
-", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, maxJobs]);
+", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs]);
 
         public (string Sql, object[] Parameters) GetExtendLeaseSql(Guid leaser, IReadOnlyCollection<XactJob> jobs, int leaseDurationInSeconds)
         {

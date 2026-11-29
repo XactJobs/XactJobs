@@ -48,49 +48,58 @@ namespace XactJobs.Internal.SqlDialects
         public string ColAwaitsBatchId { get; } = "AWAITS_BATCH_ID";
         public string ColContinuationCondition { get; } = "CONTINUATION_CONDITION";
         public string ColOriginallyScheduledAt { get; } = "ORIGINALLY_SCHEDULED_AT";
+        public string ColHostsAllowed { get; } = "HOSTS_ALLOWED";
+        public string ColHostsForbidden { get; } = "HOSTS_FORBIDDEN";
 
         public string DateTimeColumnType { get; } = "TIMESTAMP";
 
         public IsolationLevel? ClaimIsolationLevel { get; } = null;
 
-        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null)
         {
             // BULK COLLECT needs a positive LIMIT
             if (maxJobs <= 0) return Task.FromResult(new List<XactJob>());
 
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, hostId), cancellationToken);
         }
 
         // the due jobs, oldest first (see GetFetchSql)
-        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds) => GetFetchSql($@"
+        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, string? hostId = null) => GetFetchSql($@"
     SELECT /*+ INDEX_ASC({Table} ({ColQueue}, {ColScheduledAt}, {ColId})) */ ROWIDTOCHAR(ROWID)
     FROM {Table}
     WHERE {ColScheduledAt} <= SYS_EXTRACT_UTC(systimestamp)
       AND {ColQueue} = {{0}}
-      AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < SYS_EXTRACT_UTC(systimestamp))
+      AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < SYS_EXTRACT_UTC(systimestamp)){HostsFilter("", 1)}
     ORDER BY {ColScheduledAt}
-    FOR UPDATE SKIP LOCKED", [queueName ?? QueueNames.Default], ColScheduledAt, maxJobs, leaser, leaseDurationInSeconds);
+    FOR UPDATE SKIP LOCKED", [queueName ?? QueueNames.Default, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId)], ColScheduledAt, maxJobs, leaser, leaseDurationInSeconds);
 
-        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null)
         {
             // BULK COLLECT needs a positive LIMIT
             if (maxJobs <= 0) return Task.FromResult(new List<XactJob>());
 
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt, hostId), cancellationToken);
         }
 
         // the continuations whose batch has no jobs left, in id order (see GetFetchSql). Only the rows of the outer query are locked:
         // the batch's jobs are a consistent read, which doesn't skip rows.
-        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt) => GetFetchSql($@"
+        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, string? hostId = null) => GetFetchSql($@"
     SELECT /*+ INDEX_ASC(c ({ColQueue}, {ColScheduledAt}, {ColId})) */ ROWIDTOCHAR(c.ROWID)
     FROM {Table} c
     WHERE c.{ColQueue} = {{0}}
       AND c.{ColScheduledAt} = {{1}}
       AND c.{ColAwaitsBatchId} IS NOT NULL
-      AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < SYS_EXTRACT_UTC(systimestamp))
+      AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < SYS_EXTRACT_UTC(systimestamp)){HostsFilter("c.", 2)}
       AND NOT EXISTS (SELECT 1 FROM {Table} b WHERE b.{ColBatchId} = c.{ColAwaitsBatchId})
     ORDER BY c.{ColId}
-    FOR UPDATE SKIP LOCKED", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt], ColId, maxJobs, leaser, leaseDurationInSeconds, claimedAt);
+    FOR UPDATE SKIP LOCKED", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId)], ColId, maxJobs, leaser, leaseDurationInSeconds, claimedAt);
+
+        /// <summary>
+        /// The jobs the host may run: its key (<see cref="XactJobHosts.Key"/>) is in parameter <paramref name="parameter"/> and the next one.
+        /// </summary>
+        private string HostsFilter(string prefix, int parameter) => $@"
+      AND ({prefix}{ColHostsAllowed} IS NULL OR INSTR({prefix}{ColHostsAllowed}, {{{parameter}}}) > 0)
+      AND ({prefix}{ColHostsForbidden} IS NULL OR INSTR({prefix}{ColHostsForbidden}, {{{parameter + 1}}}) = 0)";
 
         // SYS.ODCIVARCHAR2LIST, which holds the claimed rows, is a VARRAY(32767)
         private const int MaxJobsPerClaim = 32767;

@@ -77,6 +77,7 @@ namespace XactJobs.Internal
         private readonly XactJobHooks _hooks;
         private readonly IXactJobsWorkerGate? _gate;
         private readonly TimeSpan _unresolvedJobGracePeriod;
+        private readonly string _hostId;
 
         // the job methods this runner didn't find and logged, so that each one is logged once
         private readonly ConcurrentDictionary<(string TypeName, string MethodName), bool> _unresolvedJobsLogged = new();
@@ -98,6 +99,7 @@ namespace XactJobs.Internal
                              XactJobHooks hooks,
                              IXactJobsWorkerGate? gate,
                              TimeSpan unresolvedJobGracePeriod,
+                             string hostId,
                              XactJobsMetrics metrics,
                              IServiceScopeFactory scopeFactory,
                              ILogger logger)
@@ -110,6 +112,7 @@ namespace XactJobs.Internal
             _hooks = hooks;
             _gate = gate;
             _unresolvedJobGracePeriod = unresolvedJobGracePeriod;
+            _hostId = hostId;
             _metrics = metrics;
             _scopeFactory = scopeFactory;
             _logger = logger;
@@ -494,7 +497,7 @@ namespace XactJobs.Internal
             if (ShouldClaimContinuations())
             {
                 // first, so that a backlog of the queue doesn't hold them back
-                jobs = await dialect.ClaimContinuationsAsync(dbContext, _queueName, maxJobs, _leaser, _options.LeaseDurationInSeconds, claimedAt, stoppingToken)
+                jobs = await dialect.ClaimContinuationsAsync(dbContext, _queueName, maxJobs, _leaser, _options.LeaseDurationInSeconds, claimedAt, stoppingToken, _hostId)
                     .ConfigureAwait(false);
 
                 if (jobs.Count == maxJobs)
@@ -512,7 +515,7 @@ namespace XactJobs.Internal
             {
                 try
                 {
-                    var claimed = await dialect.ClaimJobsAsync(dbContext, _queueName, maxJobs - continuationCount, _leaser, _options.LeaseDurationInSeconds, stoppingToken)
+                    var claimed = await dialect.ClaimJobsAsync(dbContext, _queueName, maxJobs - continuationCount, _leaser, _options.LeaseDurationInSeconds, stoppingToken, _hostId)
                         .ConfigureAwait(false);
 
                     if (jobs == null || jobs.Count == 0)

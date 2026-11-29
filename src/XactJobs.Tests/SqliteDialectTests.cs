@@ -1,4 +1,5 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using XactJobs.Internal;
 using XactJobs.Internal.SqlDialects;
 
 namespace XactJobs.Tests;
@@ -117,10 +118,10 @@ public class SqliteDialectTests
         Assert.Contains("UPDATE", sql);
         Assert.Contains("RETURNING *", sql);
         Assert.Contains($"{_dialect.ColQueue} = {{0}}", sql);
-        Assert.Contains("LIMIT {1}", sql);
-        Assert.Contains($"SET {_dialect.ColLeaser} = {{2}}", sql);
-        Assert.Contains("datetime('subsec', '+' || {3} || ' seconds')", sql);
-        Assert.Equal([queueName, maxJobs, SqliteDialect.LeaserValue(leaser), leaseDuration], parameters);
+        Assert.Contains("LIMIT {3}", sql);
+        Assert.Contains($"SET {_dialect.ColLeaser} = {{4}}", sql);
+        Assert.Contains("datetime('subsec', '+' || {5} || ' seconds')", sql);
+        Assert.Equal([queueName, XactJobHosts.Key(null), XactJobHosts.Key(null), maxJobs, SqliteDialect.LeaserValue(leaser), leaseDuration], parameters);
     }
 
     [Fact]

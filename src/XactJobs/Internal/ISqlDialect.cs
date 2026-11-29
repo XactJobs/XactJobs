@@ -51,6 +51,8 @@ namespace XactJobs.Internal
         string ColAwaitsBatchId { get; }
         string ColContinuationCondition { get; }
         string ColOriginallyScheduledAt { get; }
+        string ColHostsAllowed { get; }
+        string ColHostsForbidden { get; }
 
         string DateTimeColumnType { get; }
 
@@ -62,9 +64,11 @@ namespace XactJobs.Internal
         IsolationLevel? ClaimIsolationLevel { get; }
 
         /// <summary>
-        /// Leases up to <paramref name="maxJobs"/> due jobs from the queue and returns them.
+        /// Leases up to <paramref name="maxJobs"/> due jobs from the queue and returns them: only the jobs that the host may run
+        /// (<see cref="XactJobBase.HostsAllowed"/>, <see cref="XactJobBase.HostsForbidden"/>).
         /// </summary>
-        Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queue, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken);
+        /// <param name="hostId">The host id of the workers, from <see cref="XactJobHosts.ResolveHostId"/>. Null: this machine's.</param>
+        Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queue, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null);
 
         /// <summary>
         /// Leases up to <paramref name="maxJobs"/> continuations of the queue that wait for a batch that has no jobs left, and returns them.
@@ -75,7 +79,8 @@ namespace XactJobs.Internal
         /// is replaced in a transaction, and skipping its rows would make the batch look finished.
         /// </para>
         /// </summary>
-        Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queue, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken);
+        /// <param name="hostId">As for <see cref="ClaimJobsAsync"/>: only the continuations that the host may run.</param>
+        Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queue, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null);
 
         /// <summary>
         /// Extends the lease of the given jobs, by primary key, if they are still leased by <paramref name="leaser"/>.

@@ -1,5 +1,6 @@
 ﻿using System.Data;
 using System.Text.RegularExpressions;
+using XactJobs.Internal;
 using XactJobs.Internal.SqlDialects;
 
 namespace XactJobs.Tests;
@@ -89,7 +90,7 @@ public class SqlDialectLeaseSqlTests
         var (sql, parameters) = new PostgreSqlDialect().GetFetchJobsSql("queue-a", 10, Leaser, LeaseDuration);
 
         AssertFullyParameterized(sql, parameters);
-        Assert.Equal(["queue-a", 10, Leaser, LeaseDuration], parameters);
+        Assert.Equal(["queue-a", XactJobHosts.Key(null), XactJobHosts.Key(null), 10, Leaser, LeaseDuration], parameters);
     }
 
     [Fact]
@@ -98,7 +99,7 @@ public class SqlDialectLeaseSqlTests
         var (sql, parameters) = new SqlServerDialect().GetFetchJobsSql("queue-a", 10, Leaser, LeaseDuration);
 
         AssertFullyParameterized(sql, parameters);
-        Assert.Equal([10, "queue-a", Leaser, LeaseDuration], parameters);
+        Assert.Equal([10, "queue-a", XactJobHosts.Key(null), XactJobHosts.Key(null), Leaser, LeaseDuration], parameters);
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public class SqlDialectLeaseSqlTests
         var (sql, parameters) = new SqliteDialect().GetFetchJobsSql("queue-a", 10, Leaser, LeaseDuration);
 
         AssertFullyParameterized(sql, parameters);
-        Assert.Equal(["queue-a", 10, SqliteDialect.LeaserValue(Leaser), LeaseDuration], parameters);
+        Assert.Equal(["queue-a", XactJobHosts.Key(null), XactJobHosts.Key(null), 10, SqliteDialect.LeaserValue(Leaser), LeaseDuration], parameters);
     }
 
     [Fact]
@@ -138,10 +139,10 @@ public class SqlDialectLeaseSqlTests
 
         AssertFullyParameterized(lockSql, lockParameters);
         Assert.Contains("ORDER BY scheduled_at", lockSql);
-        Assert.Contains("LIMIT {1}", lockSql);
+        Assert.Contains("LIMIT {3}", lockSql);
         Assert.Contains("FOR UPDATE SKIP LOCKED", lockSql);
         Assert.DoesNotContain("leaser", lockSql);
-        Assert.Equal(["queue-a", 10], lockParameters);
+        Assert.Equal(["queue-a", XactJobHosts.Key(null), XactJobHosts.Key(null), 10], lockParameters);
 
         var (leaseSql, parameters) = dialect.GetLeaseJobsSql(Leaser, Jobs, LeaseDuration);
 
@@ -162,11 +163,11 @@ public class SqlDialectLeaseSqlTests
         Assert.Contains("SELECT /*+ INDEX_ASC(XACT_JOBS_JOB (QUEUE, SCHEDULED_AT, ID)) */ ROWIDTOCHAR(ROWID)", sql);
         Assert.Contains("ORDER BY SCHEDULED_AT\n    FOR UPDATE SKIP LOCKED", sql);
         Assert.DoesNotContain("ROWNUM", sql); // applied before locked rows are skipped
-        Assert.Contains("FETCH claimable BULK COLLECT INTO claimed LIMIT {1};\n  CLOSE claimable;", sql);
-        Assert.Contains("SET LEASER = HEXTORAW({2})", sql);
-        Assert.Contains("NUMTODSINTERVAL({3}, 'SECOND')", sql);
+        Assert.Contains("FETCH claimable BULK COLLECT INTO claimed LIMIT {3};\n  CLOSE claimable;", sql);
+        Assert.Contains("SET LEASER = HEXTORAW({4})", sql);
+        Assert.Contains("NUMTODSINTERVAL({5}, 'SECOND')", sql);
         Assert.Contains("DBMS_SQL.RETURN_RESULT(result);", sql);
-        Assert.Equal(["queue-a", 10, OracleDialect.LeaserValue(Leaser), LeaseDuration], parameters);
+        Assert.Equal(["queue-a", XactJobHosts.Key(null), XactJobHosts.Key(null), 10, OracleDialect.LeaserValue(Leaser), LeaseDuration], parameters);
 
         // the result is opened before the lease, so it returns the rows as they were locked
         Assert.True(sql.IndexOf("OPEN result FOR", StringComparison.Ordinal) < sql.IndexOf("FORALL", StringComparison.Ordinal));
@@ -184,10 +185,10 @@ public class SqlDialectLeaseSqlTests
         Assert.Contains("SELECT /*+ INDEX_ASC(c (QUEUE, SCHEDULED_AT, ID)) */ ROWIDTOCHAR(c.ROWID)", sql);
         Assert.Contains("ORDER BY c.ID\n    FOR UPDATE SKIP LOCKED", sql);
         Assert.DoesNotContain("ROWNUM", sql);
-        Assert.Contains("BULK COLLECT INTO claimed LIMIT {2}", sql);
-        Assert.Contains("SET LEASER = HEXTORAW({3})", sql);
-        Assert.Contains("NUMTODSINTERVAL({4}, 'SECOND'),\n        ORIGINALLY_SCHEDULED_AT = COALESCE(ORIGINALLY_SCHEDULED_AT, {5})\n    WHERE ROWID", sql);
-        Assert.Equal(["queue-a", XactJobBase.AwaitingBatchScheduledAt, 10, OracleDialect.LeaserValue(Leaser), LeaseDuration, ClaimedAt], parameters);
+        Assert.Contains("BULK COLLECT INTO claimed LIMIT {4}", sql);
+        Assert.Contains("SET LEASER = HEXTORAW({5})", sql);
+        Assert.Contains("NUMTODSINTERVAL({6}, 'SECOND'),\n        ORIGINALLY_SCHEDULED_AT = COALESCE(ORIGINALLY_SCHEDULED_AT, {7})\n    WHERE ROWID", sql);
+        Assert.Equal(["queue-a", XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(null), XactJobHosts.Key(null), 10, OracleDialect.LeaserValue(Leaser), LeaseDuration, ClaimedAt], parameters);
     }
 
     [Fact]
@@ -195,17 +196,17 @@ public class SqlDialectLeaseSqlTests
     {
         var (_, parameters) = new OracleDialect().GetFetchJobsSql("queue-a", int.MaxValue, Leaser, LeaseDuration);
 
-        Assert.Equal(32767, parameters[1]); // SYS.ODCIVARCHAR2LIST is a VARRAY(32767)
+        Assert.Equal(32767, parameters[3]); // SYS.ODCIVARCHAR2LIST is a VARRAY(32767)
     }
 
     // the continuation claim saves the claim time as the original time, if it isn't set yet, in the statement that leases the rows
     public static TheoryData<string, string> ContinuationClaims => new()
     {
-        { "postgresql", "originally_scheduled_at = COALESCE(xact_jobs.job.originally_scheduled_at, {5})" },
-        { "sqlserver", "[OriginallyScheduledAt] = COALESCE(target.[OriginallyScheduledAt], {5})" },
-        { "sqlite", "originally_scheduled_at = COALESCE(originally_scheduled_at, {5})" },
+        { "postgresql", "originally_scheduled_at = COALESCE(xact_jobs.job.originally_scheduled_at, {7})" },
+        { "sqlserver", "[OriginallyScheduledAt] = COALESCE(target.[OriginallyScheduledAt], {7})" },
+        { "sqlite", "originally_scheduled_at = COALESCE(originally_scheduled_at, {7})" },
         { "mysql", "originally_scheduled_at = COALESCE(originally_scheduled_at, {2})" },
-        { "oracle", "ORIGINALLY_SCHEDULED_AT = COALESCE(ORIGINALLY_SCHEDULED_AT, {5})" },
+        { "oracle", "ORIGINALLY_SCHEDULED_AT = COALESCE(ORIGINALLY_SCHEDULED_AT, {7})" },
     };
 
     [Theory]

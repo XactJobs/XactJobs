@@ -52,6 +52,8 @@ namespace XactJobs.Internal.SqlDialects
         public string ColAwaitsBatchId { get; } = "awaits_batch_id";
         public string ColContinuationCondition { get; } = "continuation_condition";
         public string ColOriginallyScheduledAt { get; } = "originally_scheduled_at";
+        public string ColHostsAllowed { get; } = "hosts_allowed";
+        public string ColHostsForbidden { get; } = "hosts_forbidden";
 
         public bool HasSchemaSupport { get; } = true;
 
@@ -59,62 +61,69 @@ namespace XactJobs.Internal.SqlDialects
 
         public IsolationLevel? ClaimIsolationLevel { get; } = null;
 
-        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, hostId), cancellationToken);
         }
 
-        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds) => ($@"
+        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, string? hostId = null) => ($@"
 WITH cte AS (
   SELECT {ColId}, {ColQueue}, {ColScheduledAt}
   FROM {XactJobSchema}.{XactJobTable}
   WHERE {ColScheduledAt} <= current_timestamp
     AND {ColQueue} = {{0}}
-    AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < current_timestamp)
+    AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < current_timestamp){HostsFilter("", 1)}
   ORDER BY {ColScheduledAt}
   FOR UPDATE SKIP LOCKED
-  LIMIT {{1}}
+  LIMIT {{3}}
 )
 UPDATE {XactJobSchema}.{XactJobTable}
-SET {ColLeaser} = {{2}}, {ColLeasedUntil} = current_timestamp + make_interval(secs => {{3}}::double precision)
+SET {ColLeaser} = {{4}}, {ColLeasedUntil} = current_timestamp + make_interval(secs => {{5}}::double precision)
 FROM cte
 WHERE -- we need to join on all these, since these are the PK
     {XactJobSchema}.{XactJobTable}.{ColId} = cte.{ColId}
     AND {XactJobSchema}.{XactJobTable}.{ColQueue} = cte.{ColQueue}
     AND {XactJobSchema}.{XactJobTable}.{ColScheduledAt} = cte.{ColScheduledAt}
 RETURNING {XactJobSchema}.{XactJobTable}.*
-", [queueName ?? QueueNames.Default, maxJobs, leaser, leaseDurationInSeconds]);
+", [queueName ?? QueueNames.Default, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs, leaser, leaseDurationInSeconds]);
 
-        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt, hostId), cancellationToken);
         }
 
         // The batch's jobs are read without locking them (FOR UPDATE OF c), so a job that's being retried can't be skipped.
         // The original time isn't indexed, so setting it keeps the claim a HOT update.
-        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt) => ($@"
+        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, string? hostId = null) => ($@"
 WITH cte AS (
   SELECT c.{ColId}, c.{ColQueue}, c.{ColScheduledAt}
   FROM {XactJobSchema}.{XactJobTable} AS c
   WHERE c.{ColQueue} = {{0}}
     AND c.{ColScheduledAt} = {{1}}
     AND c.{ColAwaitsBatchId} IS NOT NULL
-    AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < current_timestamp)
+    AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < current_timestamp){HostsFilter("c.", 2)}
     AND NOT EXISTS (SELECT 1 FROM {XactJobSchema}.{XactJobTable} AS b WHERE b.{ColBatchId} = c.{ColAwaitsBatchId})
   ORDER BY c.{ColId}
   FOR UPDATE OF c SKIP LOCKED
-  LIMIT {{2}}
+  LIMIT {{4}}
 )
 UPDATE {XactJobSchema}.{XactJobTable}
-SET {ColLeaser} = {{3}}, {ColLeasedUntil} = current_timestamp + make_interval(secs => {{4}}::double precision),
-    {ColOriginallyScheduledAt} = COALESCE({XactJobSchema}.{XactJobTable}.{ColOriginallyScheduledAt}, {{5}})
+SET {ColLeaser} = {{5}}, {ColLeasedUntil} = current_timestamp + make_interval(secs => {{6}}::double precision),
+    {ColOriginallyScheduledAt} = COALESCE({XactJobSchema}.{XactJobTable}.{ColOriginallyScheduledAt}, {{7}})
 FROM cte
 WHERE
     {XactJobSchema}.{XactJobTable}.{ColId} = cte.{ColId}
     AND {XactJobSchema}.{XactJobTable}.{ColQueue} = cte.{ColQueue}
     AND {XactJobSchema}.{XactJobTable}.{ColScheduledAt} = cte.{ColScheduledAt}
 RETURNING {XactJobSchema}.{XactJobTable}.*
-", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, maxJobs, leaser, leaseDurationInSeconds, claimedAt]);
+", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs, leaser, leaseDurationInSeconds, claimedAt]);
+
+        /// <summary>
+        /// The jobs the host may run: its key (<see cref="XactJobHosts.Key"/>) is in parameter <paramref name="parameter"/> and the next one.
+        /// </summary>
+        private string HostsFilter(string prefix, int parameter) => $@"
+    AND ({prefix}{ColHostsAllowed} IS NULL OR strpos({prefix}{ColHostsAllowed}, {{{parameter}}}) > 0)
+    AND ({prefix}{ColHostsForbidden} IS NULL OR strpos({prefix}{ColHostsForbidden}, {{{parameter + 1}}}) = 0)";
 
         public (string Sql, object[] Parameters) GetExtendLeaseSql(Guid leaser, IReadOnlyCollection<XactJob> jobs, int leaseDurationInSeconds) => ($@"
 UPDATE {XactJobSchema}.{XactJobTable} AS j

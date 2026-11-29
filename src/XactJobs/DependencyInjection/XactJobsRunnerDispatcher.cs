@@ -28,6 +28,9 @@ namespace XactJobs.DependencyInjection
         // null without WithWorkerGate: the runners don't ask
         private readonly IXactJobsWorkerGate? _gate;
 
+        // normalized: the claims compare it with the jobs' stored hosts
+        private readonly string _hostId;
+
         public XactJobsRunnerDispatcher(XactJobsOptions<TDbContext> options, QuickPollChannels quickPollChannels, IServiceProvider services, IServiceScopeFactory scopeFactory, ILoggerFactory loggerFactory)
         {
             _options = options;
@@ -39,12 +42,16 @@ namespace XactJobs.DependencyInjection
             _metrics = new XactJobsMetrics(options.JobTagsInMetrics);
             _hooks = new XactJobHooks([.. options.JobFilters], [.. options.JobFailureHandlers]);
             _gate = options.WorkerGate is { } gateType ? (IXactJobsWorkerGate)services.GetRequiredService(gateType) : null;
+            _hostId = XactJobHosts.ResolveHostId(options.HostId);
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             try
             {
+                // the jobs set to other hosts (OnHosts, NotOnHosts) wait for them: this is the id they're compared with
+                _logger.LogInformation("Starting the workers of host {HostId}", _hostId);
+
                 StartRunners(QueueNames.Default, _options, stoppingToken);
 
                 foreach (var (queueName, queueOptions) in _options.IsolatedQueues)
@@ -88,7 +95,7 @@ namespace XactJobs.DependencyInjection
 
                 var runnerLogger = _loggerFactory.CreateLogger<XactJobRunner<TDbContext>>();
 
-                var runner = new XactJobRunner<TDbContext>(queueName, quickPollChannel, _quickPollChannels, options, _saveChecker, _hooks, _gate, TimeSpan.FromHours(_options.UnresolvedJobGracePeriodInHours), _metrics, _scopeFactory, runnerLogger);
+                var runner = new XactJobRunner<TDbContext>(queueName, quickPollChannel, _quickPollChannels, options, _saveChecker, _hooks, _gate, TimeSpan.FromHours(_options.UnresolvedJobGracePeriodInHours), _hostId, _metrics, _scopeFactory, runnerLogger);
 
                 _runnerTasks.Add(runner.ExecuteAsync(stoppingToken, initialDelayMs));
             }

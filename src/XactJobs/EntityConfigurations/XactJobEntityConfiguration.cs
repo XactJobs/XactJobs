@@ -89,6 +89,12 @@ namespace XactJobs.EntityConfigurations
 
             builder.Property(x => x.TraceParent).HasColumnName(_sqlDialect.ColTraceParent);
 
+            // not indexed: the claims read them only on the rows they find by the primary key
+            builder.Property(x => x.HostsAllowed).HasColumnName(_sqlDialect.ColHostsAllowed)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+            builder.Property(x => x.HostsForbidden).HasColumnName(_sqlDialect.ColHostsForbidden)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+
             // to check if a batch has jobs left. Only the jobs of batches
             builder.HasIndex(x => x.BatchId)
                 .HasDatabaseName($"{_sqlDialect.IndexPrefix}_{_sqlDialect.XactJobTable}_{_sqlDialect.ColBatchId}")

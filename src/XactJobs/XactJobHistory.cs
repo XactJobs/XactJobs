@@ -103,6 +103,8 @@ namespace XactJobs
                 // null when it's the same: e.g. the first attempt of a continuation, whose claim saved its claim time
                 OriginallyScheduledAt = job.OriginallyScheduledAt != scheduledAt ? job.OriginallyScheduledAt : null,
                 TraceParent = job.TraceParent,
+                HostsAllowed = job.HostsAllowed,
+                HostsForbidden = job.HostsForbidden,
                 PreviousState = previousState,
                 State = state
             };
