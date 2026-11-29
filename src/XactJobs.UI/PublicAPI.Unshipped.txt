@@ -1,13 +1,1 @@
 ﻿#nullable enable
-XactJobs.UI.Services.Models.JobDto.HostsAllowed.get -> string?
-XactJobs.UI.Services.Models.JobDto.HostsAllowed.init -> void
-XactJobs.UI.Services.Models.JobDto.HostsForbidden.get -> string?
-XactJobs.UI.Services.Models.JobDto.HostsForbidden.init -> void
-XactJobs.UI.Services.Models.JobHistoryDto.HostsAllowed.get -> string?
-XactJobs.UI.Services.Models.JobHistoryDto.HostsAllowed.init -> void
-XactJobs.UI.Services.Models.JobHistoryDto.HostsForbidden.get -> string?
-XactJobs.UI.Services.Models.JobHistoryDto.HostsForbidden.init -> void
-XactJobs.UI.Services.Models.PeriodicJobDto.HostsAllowed.get -> string?
-XactJobs.UI.Services.Models.PeriodicJobDto.HostsAllowed.init -> void
-XactJobs.UI.Services.Models.PeriodicJobDto.HostsForbidden.get -> string?
-XactJobs.UI.Services.Models.PeriodicJobDto.HostsForbidden.init -> void

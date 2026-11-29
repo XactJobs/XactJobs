@@ -25,6 +25,12 @@ XactJobs.XactCronSchedule.CronExpression.get -> string!
 XactJobs.XactCronSchedule.Equals(XactJobs.XactCronSchedule other) -> bool
 XactJobs.XactCronSchedule.Exclusions.get -> string?
 XactJobs.XactCronSchedule.Exclusions.init -> void
+XactJobs.XactCronSchedule.HostsAllowed.get -> string?
+XactJobs.XactCronSchedule.HostsForbidden.get -> string?
+XactJobs.XactCronSchedule.NotOnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.NotOnHosts(params string![]! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.OnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactCronSchedule
+XactJobs.XactCronSchedule.OnHosts(params string![]! hostIds) -> XactJobs.XactCronSchedule
 XactJobs.XactCronSchedule.TimeZone.get -> string?
 XactJobs.XactCronSchedule.XactCronSchedule() -> void
 XactJobs.XactCronSchedule.XactCronSchedule(string! cronExpression, System.TimeZoneInfo! timeZone) -> void
@@ -37,6 +43,10 @@ XactJobs.XactJob.ContinueWith<T>(System.Linq.Expressions.Expression<System.Func<
 XactJobs.XactJob.LeasedUntil.get -> System.DateTime?
 XactJobs.XactJob.LeasedUntil.init -> void
 XactJobs.XactJob.Leaser.get -> System.Guid?
+XactJobs.XactJob.NotOnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactJob!
+XactJobs.XactJob.NotOnHosts(params string![]! hostIds) -> XactJobs.XactJob!
+XactJobs.XactJob.OnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactJob!
+XactJobs.XactJob.OnHosts(params string![]! hostIds) -> XactJobs.XactJob!
 XactJobs.XactJob.XactJob(long id, System.DateTime scheduledAt, string! typeName, string! methodName, string! methodArgs, string! queue, string? periodicJobId = null, string? cronExpression = null, int? periodicJobVersion = null, int errorCount = 0, System.Guid? leaser = null, System.DateTime? leasedUntil = null) -> void
 XactJobs.XactJobBase
 XactJobs.XactJobBase.AwaitsBatchId.get -> System.Guid?
@@ -49,6 +59,8 @@ XactJobs.XactJobBase.CronExpression.get -> string?
 XactJobs.XactJobBase.CronExpression.init -> void
 XactJobs.XactJobBase.ErrorCount.get -> int
 XactJobs.XactJobBase.ErrorCount.init -> void
+XactJobs.XactJobBase.HostsAllowed.get -> string?
+XactJobs.XactJobBase.HostsForbidden.get -> string?
 XactJobs.XactJobBase.Id.get -> long
 XactJobs.XactJobBase.Id.init -> void
 XactJobs.XactJobBase.IsAwaitingBatch.get -> bool
@@ -139,6 +151,8 @@ XactJobs.XactJobPeriodic.CreatedAt.get -> System.DateTime
 XactJobs.XactJobPeriodic.CreatedAt.init -> void
 XactJobs.XactJobPeriodic.CronExpression.get -> string!
 XactJobs.XactJobPeriodic.Exclusions.get -> string?
+XactJobs.XactJobPeriodic.HostsAllowed.get -> string?
+XactJobs.XactJobPeriodic.HostsForbidden.get -> string?
 XactJobs.XactJobPeriodic.Id.get -> string!
 XactJobs.XactJobPeriodic.Id.init -> void
 XactJobs.XactJobPeriodic.IsActive.get -> bool
@@ -171,6 +185,8 @@ XactJobs.XactJobsNotifier.XactJobsNotifier(System.IServiceProvider! services) ->
 XactJobs.XactJobsOptions<TDbContext>
 XactJobs.XactJobsOptions<TDbContext>.HistoryRetentionPeriodInDays.get -> int?
 XactJobs.XactJobsOptions<TDbContext>.HistoryRetentionPeriodInDays.set -> void
+XactJobs.XactJobsOptions<TDbContext>.HostId.get -> string?
+XactJobs.XactJobsOptions<TDbContext>.HostId.set -> void
 XactJobs.XactJobsOptions<TDbContext>.IsolatedQueues.get -> System.Collections.Generic.Dictionary<string!, XactJobs.XactJobsOptionsBase<TDbContext!>!>!
 XactJobs.XactJobsOptions<TDbContext>.IsolatedQueues.set -> void
 XactJobs.XactJobsOptions<TDbContext>.JobFailureHandlers.get -> System.Collections.Generic.List<System.Type!>!
@@ -216,6 +232,7 @@ XactJobs.XactJobsOptionsBase<TDbContext>.WorkerCount.set -> void
 XactJobs.XactJobsOptionsBase<TDbContext>.XactJobsOptionsBase() -> void
 XactJobs.XactJobsOptionsBuilder<TDbContext>
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithHistoryRetentionPeriodInDays(int days) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
+XactJobs.XactJobsOptionsBuilder<TDbContext>.WithHostId(string! hostId) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithIsolatedQueue(string! queueName, System.Action<XactJobs.XactJobsQueueOptionsBuilder<TDbContext!>!>? configureAction = null) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithJobFailureHandler<THandler>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithJobFilter<TFilter>() -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
@@ -254,6 +271,10 @@ XactJobs.XactPeriodicJobAttribute.CronExpression.get -> string!
 XactJobs.XactPeriodicJobAttribute.Exclusions.get -> string?
 XactJobs.XactPeriodicJobAttribute.Exclusions.set -> void
 XactJobs.XactPeriodicJobAttribute.Id.get -> string!
+XactJobs.XactPeriodicJobAttribute.NotOnHosts.get -> string![]?
+XactJobs.XactPeriodicJobAttribute.NotOnHosts.set -> void
+XactJobs.XactPeriodicJobAttribute.OnHosts.get -> string![]?
+XactJobs.XactPeriodicJobAttribute.OnHosts.set -> void
 XactJobs.XactPeriodicJobAttribute.Queue.get -> string?
 XactJobs.XactPeriodicJobAttribute.Queue.set -> void
 XactJobs.XactPeriodicJobAttribute.TimeZone.get -> string?

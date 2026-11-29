@@ -16,8 +16,10 @@ transaction as your data, in your own database. What's left before 1.0 is making
   and a dashboard for large tables: one queue or a period at a time, paged from the last row seen, and a search.
 - **1.0.0-rc5**: the dashboard's filters in the URL, and job methods that gained a parameter with a default still
   run the jobs stored before it.
-- **1.0.0-rc6**, now: .NET 11 with EF Core 11, and a notifier (`XactJobsNotifier`) that wakes the workers, also in
+- **1.0.0-rc6**: .NET 11 with EF Core 11, and a notifier (`XactJobsNotifier`) that wakes the workers, also in
   other processes through your own channel, in place of `QuickPoll`. Saves outside a transaction throw by default.
+- **1.0.0-rc7**, now: jobs that run only on some hosts, or never on some (`OnHosts`, `NotOnHosts`, `WithHostId`),
+  also periodic jobs. A schema change, with its script.
 - **1.0.0**: once the release candidate has had real use.
 
 ## After 1.0
