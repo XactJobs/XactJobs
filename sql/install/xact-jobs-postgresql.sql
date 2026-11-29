@@ -30,7 +30,7 @@ CREATE TABLE xact_jobs.job (
   originally_scheduled_at timestamptz,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   trace_parent text,
-  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none): lowercase host ids
   hosts_allowed character varying(2000),
   hosts_forbidden character varying(2000),
   CONSTRAINT pk_job PRIMARY KEY (queue, scheduled_at, id)

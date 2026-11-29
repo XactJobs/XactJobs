@@ -26,7 +26,7 @@ CREATE TABLE "XACT_JOBS_JOB" (
   "ORIGINALLY_SCHEDULED_AT" TIMESTAMP,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   "TRACE_PARENT" NVARCHAR2(2000),
-  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none): lowercase host ids
   "HOSTS_ALLOWED" NVARCHAR2(2000),
   "HOSTS_FORBIDDEN" NVARCHAR2(2000),
   CONSTRAINT "PK_JOB" PRIMARY KEY ("QUEUE", "SCHEDULED_AT", "ID")

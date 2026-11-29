@@ -27,7 +27,7 @@ CREATE TABLE "xact_jobs_job" (
   "originally_scheduled_at" DATETIME NULL,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   "trace_parent" TEXT NULL,
-  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none): lowercase host ids
   "hosts_allowed" TEXT NULL,
   "hosts_forbidden" TEXT NULL
 );

@@ -30,7 +30,7 @@ CREATE TABLE [XactJobs].[Job] (
   [OriginallyScheduledAt] datetime2 NULL,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   [TraceParent] nvarchar(max) NULL,
-  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none): lowercase host ids
   [HostsAllowed] nvarchar(2000) NULL,
   [HostsForbidden] nvarchar(2000) NULL,
   CONSTRAINT [PK_Job] PRIMARY KEY ([Queue], [ScheduledAt], [Id])
