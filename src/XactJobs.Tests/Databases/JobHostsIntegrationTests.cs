@@ -1,4 +1,4 @@
-﻿using XactJobs.Tests.Postgres;
+using XactJobs.Tests.Postgres;
 
 namespace XactJobs.Tests.Databases;
 

@@ -1,4 +1,4 @@
-﻿-- XactJobs v1.0.0, SQL Server: the whole schema, for a new installation.
+-- XactJobs v1.0.0, SQL Server: the whole schema, for a new installation.
 -- It's the same as running the versioned scripts (sql/v*/) in order. To upgrade an existing installation, run only the versioned
 -- scripts newer than its version.
 -- The filtered index needs QUOTED_IDENTIFIER and ANSI_NULLS on, to create it and to write to the table: SqlClient's defaults

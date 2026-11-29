@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using XactJobs.Internal;
 using XactJobs.Internal.SqlDialects;
 

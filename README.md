@@ -1,4 +1,4 @@
-﻿# XactJobs
+# XactJobs
 XactJobs lets you schedule and run background jobs **with full database transaction support** using EntityFrameworkCore. 
 Jobs are saved alongside your business data and only execute if your transaction commits - no more “ghost” jobs on rollback.
 
@@ -139,8 +139,9 @@ row gets lost, and rows added directly to the periodic job table are picked up. 
 type name, method name and arguments format that XactJobs writes. The run happens at the next time on the cron schedule,
 missed runs are not caught up.
 
-After a periodic job is deleted, or its definition changes, the pending run of the old definition stays in the table until its
-scheduled time. A worker then skips it, adding a `Skipped` row to the history.
+After a periodic job is deleted, its pending run stays in the table until its scheduled time. A worker then skips it, adding a `Skipped`
+row to the history. When its definition changes, the pending runs of the old definition are deleted (a running one finishes, and
+schedules no next run).
 
 Cron expressions have 6 fields, starting with the seconds. Their day fields also take the days that depend on the month, as in Quartz:
 `L` (the last day of the month), `L-2`, `LW` (the last weekday), `15W` (the weekday nearest the 15th), `FRIL` (the last Friday) and

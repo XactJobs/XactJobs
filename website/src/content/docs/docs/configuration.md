@@ -1,4 +1,4 @@
-﻿---
+---
 title: Configuration
 description: Every option of AddXactJobs, the queues, the model configuration and the dashboard, with its default.
 ---

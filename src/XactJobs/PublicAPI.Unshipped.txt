@@ -10,9 +10,7 @@ XactJobs.XactJob.NotOnHosts(System.Collections.Generic.IEnumerable<string!>! hos
 XactJobs.XactJob.OnHosts(params string![]! hostIds) -> XactJobs.XactJob!
 XactJobs.XactJob.OnHosts(System.Collections.Generic.IEnumerable<string!>! hostIds) -> XactJobs.XactJob!
 XactJobs.XactJobBase.HostsAllowed.get -> string?
-XactJobs.XactJobBase.HostsAllowed.init -> void
 XactJobs.XactJobBase.HostsForbidden.get -> string?
-XactJobs.XactJobBase.HostsForbidden.init -> void
 XactJobs.XactJobPeriodic.HostsAllowed.get -> string?
 XactJobs.XactJobPeriodic.HostsForbidden.get -> string?
 XactJobs.XactJobsOptions<TDbContext>.HostId.get -> string?

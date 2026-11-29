@@ -225,13 +225,13 @@ namespace XactJobs
                 .FirstOrDefaultAsync(j => j.Id == id, cancellationToken)
                 .ConfigureAwait(false);
 
-            (periodicJob, var isExclusionsChange) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
+            (periodicJob, var change) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
 
-            if (isExclusionsChange)
+            if (change != PeriodicChange.None)
             {
                 var pendingRuns = await PendingRuns(db, id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-                ReplacePendingRuns(db, periodicJob, pendingRuns);
+                UpdatePendingRuns(db, periodicJob, change, pendingRuns);
             }
 
             return periodicJob;
@@ -246,14 +246,42 @@ namespace XactJobs
             var periodicJob = db.Set<XactJobPeriodic>()
                 .FirstOrDefault(j => j.Id == id);
 
-            (periodicJob, var isExclusionsChange) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
+            (periodicJob, var change) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
 
-            if (isExclusionsChange)
+            if (change != PeriodicChange.None)
             {
-                ReplacePendingRuns(db, periodicJob, PendingRuns(db, id).ToList());
+                UpdatePendingRuns(db, periodicJob, change, PendingRuns(db, id).ToList());
             }
 
             return periodicJob;
+        }
+
+        /// <summary>What a change of an existing periodic job does to its pending runs.</summary>
+        private enum PeriodicChange
+        {
+            None,
+
+            /// <summary>Only the exclusions of an active job: its next run moves (<see cref="ReplacePendingRuns"/>).</summary>
+            Exclusions,
+
+            /// <summary>
+            /// A new version: the pending runs of the old ones are deleted, as pausing deletes them. A worker would skip them, but only one
+            /// that may claim them: after a change of the hosts, the old ones may be gone, and the runs would wait forever.
+            /// </summary>
+            Definition
+        }
+
+        private static void UpdatePendingRuns(DbContext db, XactJobPeriodic periodicJob, PeriodicChange change, List<XactJob> pendingRuns)
+        {
+            if (change == PeriodicChange.Exclusions)
+            {
+                ReplacePendingRuns(db, periodicJob, pendingRuns);
+            }
+            else
+            {
+                // the new version's run is only added to the context: the query didn't return it
+                db.Set<XactJob>().RemoveRange(pendingRuns.Where(j => (j.PeriodicJobVersion ?? 1) != periodicJob.Version));
+            }
         }
 
         /// <summary>
@@ -262,10 +290,10 @@ namespace XactJobs
         /// A paused job has no pending run: the next one is scheduled when it's resumed.
         /// </summary>
         /// <returns>
-        /// The periodic job, and whether only the exclusions of an active one changed: its version stays, and the caller replaces its
-        /// pending runs (<see cref="ReplacePendingRuns"/>), whose times the old exclusions gave.
+        /// The periodic job, and what the caller does to its pending runs: for a change of the exclusions alone of an active one, whose
+        /// version stays, it replaces them (their times the old exclusions gave); for a new version, it deletes those of the old ones.
         /// </returns>
-        private static (XactJobPeriodic PeriodicJob, bool IsExclusionsChange) AddOrUpdatePeriodic(
+        private static (XactJobPeriodic PeriodicJob, PeriodicChange Change) AddOrUpdatePeriodic(
             DbContext db, XactJobPeriodic? periodicJob, LambdaExpression lambdaExp, string id, XactCronSchedule schedule, string? queue)
         {
             if (schedule.CronExpression == null) throw new ArgumentException("The schedule has no cron expression.", nameof(schedule));
@@ -290,16 +318,18 @@ namespace XactJobs
                     {
                         ScheduleNextRun(db, periodicJob);
                     }
+
+                    return (periodicJob, PeriodicChange.Definition);
                 }
                 else if (periodicJob.Exclusions != templateJob.Exclusions)
                 {
                     periodicJob.UpdateExclusions(templateJob.Exclusions);
 
-                    return (periodicJob, periodicJob.IsActive);
+                    return (periodicJob, periodicJob.IsActive ? PeriodicChange.Exclusions : PeriodicChange.None);
                 }
             }
 
-            return (periodicJob, false);
+            return (periodicJob, PeriodicChange.None);
         }
 
         /// <summary>

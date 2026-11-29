@@ -75,13 +75,13 @@ namespace XactJobs
         /// host. Stored as <c>;host-a;host-b;</c>: lowercase host ids (<see cref="XactJobsOptions{TDbContext}.HostId"/>) between
         /// separators. Retries keep it, and the history has it.
         /// </summary>
-        public string? HostsAllowed { get => _hostsAllowed; init => _hostsAllowed = value; }
+        public string? HostsAllowed { get => _hostsAllowed; internal init => _hostsAllowed = value; }
 
         /// <summary>
         /// The hosts whose workers must not claim the job, set with <see cref="XactJob.NotOnHosts(IEnumerable{string})"/>, or null. Stored
         /// as <see cref="HostsAllowed"/> is. Retries keep it, and the history has it.
         /// </summary>
-        public string? HostsForbidden { get => _hostsForbidden; init => _hostsForbidden = value; }
+        public string? HostsForbidden { get => _hostsForbidden; internal init => _hostsForbidden = value; }
 
         /// <summary>
         /// The scheduled time of a continuation that waits for its batch: the poll for due jobs never reaches it.
