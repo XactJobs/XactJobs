@@ -260,7 +260,9 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
                 AwaitsBatchId = job.AwaitsBatchId,
                 ContinuationCondition = job.ContinuationCondition,
                 OriginallyScheduledAt = job.OriginallyScheduledAt,
-                TraceParent = job.TraceParent
+                TraceParent = job.TraceParent,
+                HostsAllowed = job.HostsAllowed,
+                HostsForbidden = job.HostsForbidden
             });
         }, ct);
 
@@ -357,7 +359,7 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
 
         // a one-off job: as a run of the periodic job, it would schedule a second chain of runs.
         // Outside of any batch: the continuations of its batch, if any, already started or were skipped.
-        // it keeps the time the job was originally scheduled for, as a retry by a worker does
+        // it keeps the time the job was originally scheduled for, as a retry by a worker does, and the hosts it may run on
         var newJob = new XactJob(0,
                                  DateTime.UtcNow,
                                  history.TypeName,
@@ -366,7 +368,9 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
                                  history.Queue)
         {
             OriginallyScheduledAt = history.OriginallyScheduledAt ?? history.ScheduledAt,
-            TraceParent = history.TraceParent
+            TraceParent = history.TraceParent,
+            HostsAllowed = history.HostsAllowed,
+            HostsForbidden = history.HostsForbidden
         };
 
         db.Set<XactJob>().Add(newJob);

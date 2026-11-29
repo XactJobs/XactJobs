@@ -82,6 +82,11 @@ namespace XactJobs.EntityConfigurations
             builder.Property(x => x.State).HasColumnName(_sqlDialect.ColState)
                 .HasMaxLength(XactJobPeriodic.MaxStateLength);
 
+            builder.Property(x => x.HostsAllowed).HasColumnName(_sqlDialect.ColHostsAllowed)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+            builder.Property(x => x.HostsForbidden).HasColumnName(_sqlDialect.ColHostsForbidden)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+
             builder.HasIndex(x => x.ProcessedAt)
                 .HasDatabaseName($"{_sqlDialect.IndexPrefix}_{_sqlDialect.XactJobHistoryTable}_{_sqlDialect.ColProcessedAt}");
 

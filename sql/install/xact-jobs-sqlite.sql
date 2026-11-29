@@ -1,4 +1,4 @@
--- XactJobs v0.9.0, SQLite: the whole schema, for a new installation.
+﻿-- XactJobs v1.0.0, SQLite: the whole schema, for a new installation.
 -- It's the same as running the versioned scripts (sql/v*/) in order. To upgrade an existing installation, run only the versioned
 -- scripts newer than its version.
 
@@ -26,7 +26,10 @@ CREATE TABLE "xact_jobs_job" (
   -- the time a job was originally scheduled for, kept by its retries (null: the same as scheduled_at)
   "originally_scheduled_at" DATETIME NULL,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
-  "trace_parent" TEXT NULL
+  "trace_parent" TEXT NULL,
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  "hosts_allowed" TEXT NULL,
+  "hosts_forbidden" TEXT NULL
 );
 
 -- batches and continuations: only the rows of a batch, or of a continuation (most jobs are in none)
@@ -68,6 +71,9 @@ CREATE TABLE "xact_jobs_job_history" (
   -- a periodic run's state: the one it started with, and the one after it (the same, unless it completed and set one)
   "previous_state" TEXT NULL,
   "state" TEXT NULL,
+  -- the hosts the job was set to run on, or not to, as in the job table
+  "hosts_allowed" TEXT NULL,
+  "hosts_forbidden" TEXT NULL,
   -- a job keeps its id across its retries: a row per attempt
   CONSTRAINT "pk_job_history" PRIMARY KEY ("id", "processed_at")
 );

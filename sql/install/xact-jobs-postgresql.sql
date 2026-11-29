@@ -1,4 +1,4 @@
--- XactJobs v0.9.0, PostgreSQL: the whole schema, for a new installation.
+﻿-- XactJobs v1.0.0, PostgreSQL: the whole schema, for a new installation.
 -- It's the same as running the versioned scripts (sql/v*/) in order. To upgrade an existing installation, run only the versioned
 -- scripts newer than its version.
 
@@ -30,6 +30,9 @@ CREATE TABLE xact_jobs.job (
   originally_scheduled_at timestamptz,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   trace_parent text,
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  hosts_allowed character varying(2000),
+  hosts_forbidden character varying(2000),
   CONSTRAINT pk_job PRIMARY KEY (queue, scheduled_at, id)
 ) WITH (fillfactor = 70);
 
@@ -69,6 +72,9 @@ CREATE TABLE xact_jobs.job_history (
   -- a periodic run's state: the one it started with, and the one after it (the same, unless it completed and set one)
   previous_state character varying(2000),
   state character varying(2000),
+  -- the hosts the job was set to run on, or not to, as in the job table
+  hosts_allowed character varying(2000),
+  hosts_forbidden character varying(2000),
   CONSTRAINT pk_job_history PRIMARY KEY (id, processed_at)
 );
 

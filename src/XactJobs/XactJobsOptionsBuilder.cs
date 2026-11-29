@@ -207,6 +207,17 @@ namespace XactJobs
         }
 
         /// <summary>
+        /// The id of this host: its workers only claim the jobs that may run on it (see <see cref="XactJob.OnHosts(IEnumerable{string})"/>
+        /// and <see cref="XactJob.NotOnHosts(IEnumerable{string})"/>). Compared without case; it can't contain ';'. By default, the
+        /// machine name. Applies to all the queues.
+        /// </summary>
+        public XactJobsOptionsBuilder<TDbContext> WithHostId(string hostId)
+        {
+            Options.HostId = Internal.XactJobHosts.ResolveHostId(hostId);
+            return this;
+        }
+
+        /// <summary>
         /// Asks <typeparamref name="TGate"/> before every claim whether this node's workers may claim jobs: see
         /// <see cref="IXactJobsWorkerGate"/>. It's registered as a singleton, unless the app registered it. Applies to all the queues.
         /// </summary>

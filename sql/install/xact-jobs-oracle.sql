@@ -1,4 +1,4 @@
--- XactJobs v0.9.0, Oracle: the whole schema, for a new installation.
+﻿-- XactJobs v1.0.0, Oracle: the whole schema, for a new installation.
 -- It's the same as running the versioned scripts (sql/v*/) in order. To upgrade an existing installation, run only the versioned
 -- scripts newer than its version.
 
@@ -26,6 +26,9 @@ CREATE TABLE "XACT_JOBS_JOB" (
   "ORIGINALLY_SCHEDULED_AT" TIMESTAMP,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   "TRACE_PARENT" NVARCHAR2(2000),
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  "HOSTS_ALLOWED" NVARCHAR2(2000),
+  "HOSTS_FORBIDDEN" NVARCHAR2(2000),
   CONSTRAINT "PK_JOB" PRIMARY KEY ("QUEUE", "SCHEDULED_AT", "ID")
 );
 
@@ -66,6 +69,9 @@ CREATE TABLE "XACT_JOBS_JOB_HISTORY" (
   -- a periodic run's state: the one it started with, and the one after it (the same, unless it completed and set one)
   "PREVIOUS_STATE" NVARCHAR2(2000),
   "STATE" NVARCHAR2(2000),
+  -- the hosts the job was set to run on, or not to, as in the job table
+  "HOSTS_ALLOWED" NVARCHAR2(2000),
+  "HOSTS_FORBIDDEN" NVARCHAR2(2000),
   CONSTRAINT "PK_JOB_HISTORY" PRIMARY KEY ("ID", "PROCESSED_AT")
 );
 

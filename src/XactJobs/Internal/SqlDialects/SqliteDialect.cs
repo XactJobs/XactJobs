@@ -43,6 +43,8 @@ namespace XactJobs.Internal.SqlDialects
         public string ColAwaitsBatchId { get; } = "awaits_batch_id";
         public string ColContinuationCondition { get; } = "continuation_condition";
         public string ColOriginallyScheduledAt { get; } = "originally_scheduled_at";
+        public string ColHostsAllowed { get; } = "hosts_allowed";
+        public string ColHostsForbidden { get; } = "hosts_forbidden";
 
         public bool HasSchemaSupport { get; } = false;
 
@@ -50,9 +52,9 @@ namespace XactJobs.Internal.SqlDialects
 
         public IsolationLevel? ClaimIsolationLevel { get; } = null;
 
-        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimJobsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchJobsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, hostId), cancellationToken);
         }
 
         /// <summary>
@@ -61,53 +63,60 @@ namespace XactJobs.Internal.SqlDialects
         /// </summary>
         internal static string LeaserValue(Guid leaser) => leaser.ToString().ToUpperInvariant();
 
-        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds) => ($@"
+        public (string Sql, object[] Parameters) GetFetchJobsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, string? hostId = null) => ($@"
 WITH cte AS (
   SELECT {ColId}, {ColQueue}, {ColScheduledAt}
   FROM {XactJobSchema}_{XactJobTable}
   WHERE {ColScheduledAt} <= datetime('subsec')
     AND {ColQueue} = {{0}}
-    AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < datetime('subsec'))
+    AND ({ColLeasedUntil} IS NULL OR {ColLeasedUntil} < datetime('subsec')){HostsFilter("", 1)}
   ORDER BY {ColScheduledAt}
-  LIMIT {{1}}
+  LIMIT {{3}}
 )
 UPDATE {XactJobSchema}_{XactJobTable}
-SET {ColLeaser} = {{2}},
-    {ColLeasedUntil} = datetime('subsec', '+' || {{3}} || ' seconds')
+SET {ColLeaser} = {{4}},
+    {ColLeasedUntil} = datetime('subsec', '+' || {{5}} || ' seconds')
 FROM cte
 WHERE
     {XactJobSchema}_{XactJobTable}.{ColId} = cte.{ColId}
     AND {XactJobSchema}_{XactJobTable}.{ColQueue} = cte.{ColQueue}
     AND {XactJobSchema}_{XactJobTable}.{ColScheduledAt} = cte.{ColScheduledAt}
 RETURNING *
-", [queueName ?? QueueNames.Default, maxJobs, LeaserValue(leaser), leaseDurationInSeconds]);
+", [queueName ?? QueueNames.Default, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs, LeaserValue(leaser), leaseDurationInSeconds]);
 
         // The primary key is just the id on Sqlite (see XactJobEntityConfiguration).
-        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken)
+        public Task<List<XactJob>> ClaimContinuationsAsync(DbContext db, string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, CancellationToken cancellationToken, string? hostId = null)
         {
-            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt), cancellationToken);
+            return SqlDialectExtensions.ClaimJobsInOneStatementAsync(db, GetFetchContinuationsSql(queueName, maxJobs, leaser, leaseDurationInSeconds, claimedAt, hostId), cancellationToken);
         }
 
-        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt) => ($@"
+        public (string Sql, object[] Parameters) GetFetchContinuationsSql(string? queueName, int maxJobs, Guid leaser, int leaseDurationInSeconds, DateTime claimedAt, string? hostId = null) => ($@"
 WITH cte AS (
   SELECT c.{ColId}
   FROM {XactJobSchema}_{XactJobTable} AS c
   WHERE c.{ColQueue} = {{0}}
     AND c.{ColScheduledAt} = {{1}}
     AND c.{ColAwaitsBatchId} IS NOT NULL
-    AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < datetime('subsec'))
+    AND (c.{ColLeasedUntil} IS NULL OR c.{ColLeasedUntil} < datetime('subsec')){HostsFilter("c.", 2)}
     AND NOT EXISTS (SELECT 1 FROM {XactJobSchema}_{XactJobTable} AS b WHERE b.{ColBatchId} = c.{ColAwaitsBatchId})
   ORDER BY c.{ColId}
-  LIMIT {{2}}
+  LIMIT {{4}}
 )
 UPDATE {XactJobSchema}_{XactJobTable}
-SET {ColLeaser} = {{3}},
-    {ColLeasedUntil} = datetime('subsec', '+' || {{4}} || ' seconds'),
-    {ColOriginallyScheduledAt} = COALESCE({ColOriginallyScheduledAt}, {{5}})
+SET {ColLeaser} = {{5}},
+    {ColLeasedUntil} = datetime('subsec', '+' || {{6}} || ' seconds'),
+    {ColOriginallyScheduledAt} = COALESCE({ColOriginallyScheduledAt}, {{7}})
 FROM cte
 WHERE {XactJobSchema}_{XactJobTable}.{ColId} = cte.{ColId}
 RETURNING *
-", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, maxJobs, LeaserValue(leaser), leaseDurationInSeconds, claimedAt]);
+", [queueName ?? QueueNames.Default, XactJobBase.AwaitingBatchScheduledAt, XactJobHosts.Key(hostId), XactJobHosts.Key(hostId), maxJobs, LeaserValue(leaser), leaseDurationInSeconds, claimedAt]);
+
+        /// <summary>
+        /// The jobs the host may run: its key (<see cref="XactJobHosts.Key"/>) is in parameter <paramref name="parameter"/> and the next one.
+        /// </summary>
+        private string HostsFilter(string prefix, int parameter) => $@"
+    AND ({prefix}{ColHostsAllowed} IS NULL OR instr({prefix}{ColHostsAllowed}, {{{parameter}}}) > 0)
+    AND ({prefix}{ColHostsForbidden} IS NULL OR instr({prefix}{ColHostsForbidden}, {{{parameter + 1}}}) = 0)";
 
         public (string Sql, object[] Parameters) GetExtendLeaseSql(Guid leaser, IReadOnlyCollection<XactJob> jobs, int leaseDurationInSeconds)
         {

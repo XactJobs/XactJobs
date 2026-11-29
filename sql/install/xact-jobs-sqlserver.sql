@@ -1,4 +1,4 @@
--- XactJobs v0.9.0, SQL Server: the whole schema, for a new installation.
+﻿-- XactJobs v1.0.0, SQL Server: the whole schema, for a new installation.
 -- It's the same as running the versioned scripts (sql/v*/) in order. To upgrade an existing installation, run only the versioned
 -- scripts newer than its version.
 -- The filtered index needs QUOTED_IDENTIFIER and ANSI_NULLS on, to create it and to write to the table: SqlClient's defaults
@@ -30,6 +30,9 @@ CREATE TABLE [XactJobs].[Job] (
   [OriginallyScheduledAt] datetime2 NULL,
   -- the W3C traceparent of the activity that enqueued the job, if any: its attempts' activities link to that trace
   [TraceParent] nvarchar(max) NULL,
+  -- the hosts whose workers may claim the job (null: any), and the ones that must not (null: none), as ;host-a;host-b;
+  [HostsAllowed] nvarchar(2000) NULL,
+  [HostsForbidden] nvarchar(2000) NULL,
   CONSTRAINT [PK_Job] PRIMARY KEY ([Queue], [ScheduledAt], [Id])
 );
 
@@ -69,6 +72,9 @@ CREATE TABLE [XactJobs].[JobHistory] (
   -- a periodic run's state: the one it started with, and the one after it (the same, unless it completed and set one)
   [PreviousState] nvarchar(2000) NULL,
   [State] nvarchar(2000) NULL,
+  -- the hosts the job was set to run on, or not to, as in the job table
+  [HostsAllowed] nvarchar(2000) NULL,
+  [HostsForbidden] nvarchar(2000) NULL,
   CONSTRAINT [PK_JobHistory] PRIMARY KEY ([Id], [ProcessedAt])
 );
 

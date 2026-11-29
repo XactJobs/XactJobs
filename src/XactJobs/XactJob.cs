@@ -74,5 +74,57 @@ namespace XactJobs
         {
             return XactJobContinuations.ContinueJob(this, jobExpression, when, queue);
         }
+
+        /// <summary>
+        /// Only the workers of these hosts may claim the job: the host ids of their processes (<see cref="XactJobsOptions{TDbContext}.HostId"/>,
+        /// by default the machine name), compared without case. Replaces the hosts set before. Until one of them runs the job's queue,
+        /// the job waits. Retries keep the hosts.
+        /// Only before the job is saved, as with <see cref="ContinueWith(Expression{Action}, XactJobContinuation, string?)"/>; a continuation
+        /// has its own hosts. Returns this job.
+        /// </summary>
+        public XactJob OnHosts(IEnumerable<string> hostIds)
+        {
+            var list = XactJobHosts.ToList(hostIds, nameof(hostIds));
+
+            CheckCanSetHosts();
+
+            AssignHosts(list, HostsForbidden);
+
+            return this;
+        }
+
+        /// <inheritdoc cref="OnHosts(IEnumerable{string})"/>
+        public XactJob OnHosts(params string[] hostIds) => OnHosts((IEnumerable<string>)hostIds);
+
+        /// <summary>
+        /// The workers of these hosts must not claim the job: the host ids of their processes (<see cref="XactJobsOptions{TDbContext}.HostId"/>,
+        /// by default the machine name), compared without case. Replaces the hosts set before. With <see cref="OnHosts(IEnumerable{string})"/>,
+        /// a host must be allowed and not forbidden. Retries keep the hosts.
+        /// Only before the job is saved, as with <see cref="ContinueWith(Expression{Action}, XactJobContinuation, string?)"/>; a continuation
+        /// has its own hosts. Returns this job.
+        /// </summary>
+        public XactJob NotOnHosts(IEnumerable<string> hostIds)
+        {
+            var list = XactJobHosts.ToList(hostIds, nameof(hostIds));
+
+            CheckCanSetHosts();
+
+            AssignHosts(HostsAllowed, list);
+
+            return this;
+        }
+
+        /// <inheritdoc cref="NotOnHosts(IEnumerable{string})"/>
+        public XactJob NotOnHosts(params string[] hostIds) => NotOnHosts((IEnumerable<string>)hostIds);
+
+        private void CheckCanSetHosts()
+        {
+            if (AddedTo == null || !XactJobContinuations.IsAdded(AddedTo, this))
+            {
+                throw new InvalidOperationException(
+                    "The hosts can only be set on a job that was just added with JobEnqueue, JobScheduleAt, JobScheduleIn or ContinueWith, " +
+                    "or to a batch, and isn't saved yet: a saved job can't be changed.");
+            }
+        }
     }
 } 

@@ -125,6 +125,14 @@ namespace XactJobs
         public int UnresolvedJobGracePeriodInHours { get; set; } = 24;
 
         /// <summary>
+        /// The id of this host: its workers only claim the jobs that may run on it (see <see cref="XactJob.OnHosts(IEnumerable{string})"/>
+        /// and <see cref="XactJob.NotOnHosts(IEnumerable{string})"/>). Compared without case; it can't contain ';'. Default null: the
+        /// machine name (<see cref="Environment.MachineName"/>). Set it where machine names aren't stable, e.g. in containers. Hosts with the
+        /// same id run the same jobs. Applies to all the queues.
+        /// </summary>
+        public string? HostId { get; set; }
+
+        /// <summary>
         /// The <see cref="IXactJobsWorkerGate"/> type asked before every claim, whether this node's workers may claim jobs. Registered as
         /// a singleton when the XactJobs services are added, unless the app registered it. Default null: the workers always claim.
         /// Applies to all the queues.
