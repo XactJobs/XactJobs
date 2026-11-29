@@ -100,5 +100,8 @@ CREATE TABLE `xact_jobs_job_periodic` (
   `time_zone` varchar(100) CHARACTER SET utf8mb4 NULL,
   -- the local times the job doesn't run at (XactCronSchedule.Exclusions), at most 2000 characters
   `exclusions` varchar(2000) CHARACTER SET utf8mb4 NULL,
+  -- the hosts whose workers may claim its runs, and the ones that must not (part of the definition), as in the job table
+  `hosts_allowed` varchar(2000) CHARACTER SET utf8mb4 NULL,
+  `hosts_forbidden` varchar(2000) CHARACTER SET utf8mb4 NULL,
   CONSTRAINT `pk_job_periodic` PRIMARY KEY (`id`)
 ) CHARACTER SET=utf8mb4;

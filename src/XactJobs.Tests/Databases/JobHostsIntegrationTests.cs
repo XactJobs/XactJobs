@@ -1,4 +1,4 @@
-using XactJobs.Tests.Postgres;
+﻿using XactJobs.Tests.Postgres;
 
 namespace XactJobs.Tests.Databases;
 
@@ -56,4 +56,7 @@ public abstract class JobHostsIntegrationTests(DatabaseFixture fixture) : IAsync
 
     [DockerFact]
     public Task Dashboard_CancelAndRetry_KeepTheHosts() => _scenarios.Dashboard_CancelAndRetry_KeepTheHosts();
+
+    [DockerFact]
+    public Task PeriodicJob_RunsGetItsHosts_AndAChangeIsANewVersion() => _scenarios.PeriodicJob_RunsGetItsHosts_AndAChangeIsANewVersion();
 }

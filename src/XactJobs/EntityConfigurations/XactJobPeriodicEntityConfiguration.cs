@@ -64,6 +64,11 @@ namespace XactJobs.EntityConfigurations
             builder.Property(x => x.Exclusions).HasColumnName(_sqlDialect.ColExclusions)
                 .HasMaxLength(CronUtil.CronExclusions.MaxLength);
 
+            builder.Property(x => x.HostsAllowed).HasColumnName(_sqlDialect.ColHostsAllowed)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+            builder.Property(x => x.HostsForbidden).HasColumnName(_sqlDialect.ColHostsForbidden)
+                .HasMaxLength(XactJobHosts.MaxListLength);
+
             if (_sqlDialect is OracleDialect)
             {
 

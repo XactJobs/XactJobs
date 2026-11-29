@@ -65,6 +65,26 @@ public sealed class SqliteJobHostsTests : IAsyncLifetime
     public Task Dashboard_CancelAndRetry_KeepTheHosts() => _scenarios.Dashboard_CancelAndRetry_KeepTheHosts();
 
     [Fact]
+    public Task PeriodicJob_RunsGetItsHosts_AndAChangeIsANewVersion() => _scenarios.PeriodicJob_RunsGetItsHosts_AndAChangeIsANewVersion();
+
+    [Fact]
+    public void Schedule_KeepsItsHosts_WithItsOtherSettings()
+    {
+        var schedule = new XactCronSchedule(Cron.Daily(TimeSpan.FromHours(9)), "Europe/Zagreb") { Exclusions = "12-25" }
+            .OnHosts("B", "a")
+            .NotOnHosts("c");
+
+        Assert.Equal((Cron.Daily(TimeSpan.FromHours(9)), "Europe/Zagreb", "12-25"), (schedule.CronExpression, schedule.TimeZone, schedule.Exclusions));
+        Assert.Equal((";a;b;", ";c;"), (schedule.HostsAllowed, schedule.HostsForbidden));
+        Assert.Equal($"{Cron.Daily(TimeSpan.FromHours(9))} (Europe/Zagreb), except 12-25, on hosts ;a;b;, not on hosts ;c;", schedule.ToString());
+
+        // a value: the same hosts make the same schedule
+        Assert.Equal(schedule, new XactCronSchedule(Cron.Daily(TimeSpan.FromHours(9)), "Europe/Zagreb") { Exclusions = "12-25" }.NotOnHosts("C").OnHosts("a", "b"));
+
+        Assert.Throws<ArgumentException>(() => ((XactCronSchedule)Cron.Daily()).OnHosts("a;b"));
+    }
+
+    [Fact]
     public async Task Workers_RunTheJobsOfTheirHost_AndLeaveTheOthers()
     {
         CreateHost(o => o.WithHostId(" Node-1 "));

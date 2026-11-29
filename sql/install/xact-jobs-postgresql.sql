@@ -103,5 +103,8 @@ CREATE TABLE xact_jobs.job_periodic (
   time_zone character varying(100),
   -- the local times the job doesn't run at (XactCronSchedule.Exclusions), at most 2000 characters
   exclusions character varying(2000),
+  -- the hosts whose workers may claim its runs, and the ones that must not (part of the definition), as in the job table
+  hosts_allowed character varying(2000),
+  hosts_forbidden character varying(2000),
   CONSTRAINT pk_job_periodic PRIMARY KEY (id)
 );

@@ -16,3 +16,13 @@ ALTER TABLE [XactJobs].[Job] ADD
 ALTER TABLE [XactJobs].[JobHistory] ADD
   [HostsAllowed] nvarchar(2000) NULL,
   [HostsForbidden] nvarchar(2000) NULL;
+
+-- ============================
+-- Table storing recurring jobs
+-- ============================
+
+-- The hosts whose workers may claim the job's runs, and the ones that must not, as in the job table (each run gets them).
+-- Part of the definition: a change makes a new version.
+ALTER TABLE [XactJobs].[JobPeriodic] ADD
+  [HostsAllowed] nvarchar(2000) NULL,
+  [HostsForbidden] nvarchar(2000) NULL;

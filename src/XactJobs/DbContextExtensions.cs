@@ -425,7 +425,11 @@ namespace XactJobs
                                   periodicJob.Queue,
                                   periodicJob.Id,
                                   periodicJob.CronExpression,
-                                  periodicJob.Version);
+                                  periodicJob.Version)
+            {
+                HostsAllowed = periodicJob.HostsAllowed,
+                HostsForbidden = periodicJob.HostsForbidden
+            };
 
             dbContext.Set<XactJob>().Add(job);
 

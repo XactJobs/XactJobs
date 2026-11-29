@@ -16,3 +16,13 @@ ALTER TABLE `xact_jobs_job`
 ALTER TABLE `xact_jobs_job_history`
   ADD COLUMN `hosts_allowed` varchar(2000) CHARACTER SET utf8mb4 NULL,
   ADD COLUMN `hosts_forbidden` varchar(2000) CHARACTER SET utf8mb4 NULL;
+
+-- ============================
+-- Table storing recurring jobs
+-- ============================
+
+-- The hosts whose workers may claim the job's runs, and the ones that must not, as in the job table (each run gets them).
+-- Part of the definition: a change makes a new version.
+ALTER TABLE `xact_jobs_job_periodic`
+  ADD COLUMN `hosts_allowed` varchar(2000) CHARACTER SET utf8mb4 NULL,
+  ADD COLUMN `hosts_forbidden` varchar(2000) CHARACTER SET utf8mb4 NULL;

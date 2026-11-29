@@ -102,5 +102,8 @@ CREATE TABLE "xact_jobs_job_periodic" (
   -- the time zone of the cron expression: an IANA id (e.g. Europe/Zagreb), or null for UTC
   "time_zone" TEXT NULL,
   -- the local times the job doesn't run at (XactCronSchedule.Exclusions), at most 2000 characters
-  "exclusions" TEXT NULL
+  "exclusions" TEXT NULL,
+  -- the hosts whose workers may claim its runs, and the ones that must not (part of the definition), as in the job table
+  "hosts_allowed" TEXT NULL,
+  "hosts_forbidden" TEXT NULL
 );

@@ -507,7 +507,11 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
                               periodicJob.Queue,
                               periodicJob.Id,
                               periodicJob.CronExpression,
-                              periodicJob.Version);
+                              periodicJob.Version)
+        {
+            HostsAllowed = periodicJob.HostsAllowed,
+            HostsForbidden = periodicJob.HostsForbidden
+        };
 
         db.Set<XactJob>().Add(job);
 

@@ -103,5 +103,8 @@ CREATE TABLE [XactJobs].[JobPeriodic] (
   [TimeZone] nvarchar(100) NULL,
   -- the local times the job doesn't run at (XactCronSchedule.Exclusions), at most 2000 characters
   [Exclusions] nvarchar(2000) NULL,
+  -- the hosts whose workers may claim its runs, and the ones that must not (part of the definition), as in the job table
+  [HostsAllowed] nvarchar(2000) NULL,
+  [HostsForbidden] nvarchar(2000) NULL,
   CONSTRAINT [PK_JobPeriodic] PRIMARY KEY ([Id])
 );
