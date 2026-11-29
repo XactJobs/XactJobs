@@ -225,13 +225,13 @@ namespace XactJobs
                 .FirstOrDefaultAsync(j => j.Id == id, cancellationToken)
                 .ConfigureAwait(false);
 
-            (periodicJob, var change) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
+            (periodicJob, var isExclusionsChange) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
 
-            if (change != PeriodicChange.None)
+            if (isExclusionsChange)
             {
                 var pendingRuns = await PendingRuns(db, id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-                UpdatePendingRuns(db, periodicJob, change, pendingRuns);
+                ReplacePendingRuns(db, periodicJob, pendingRuns);
             }
 
             return periodicJob;
@@ -246,42 +246,14 @@ namespace XactJobs
             var periodicJob = db.Set<XactJobPeriodic>()
                 .FirstOrDefault(j => j.Id == id);
 
-            (periodicJob, var change) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
+            (periodicJob, var isExclusionsChange) = AddOrUpdatePeriodic(db, periodicJob, lambdaExp, id, schedule, queue);
 
-            if (change != PeriodicChange.None)
+            if (isExclusionsChange)
             {
-                UpdatePendingRuns(db, periodicJob, change, PendingRuns(db, id).ToList());
+                ReplacePendingRuns(db, periodicJob, PendingRuns(db, id).ToList());
             }
 
             return periodicJob;
-        }
-
-        /// <summary>What a change of an existing periodic job does to its pending runs.</summary>
-        private enum PeriodicChange
-        {
-            None,
-
-            /// <summary>Only the exclusions of an active job: its next run moves (<see cref="ReplacePendingRuns"/>).</summary>
-            Exclusions,
-
-            /// <summary>
-            /// A new version: the pending runs of the old ones are deleted, as pausing deletes them. A worker would skip them, but only one
-            /// that may claim them: after a change of the hosts, the old ones may be gone, and the runs would wait forever.
-            /// </summary>
-            Definition
-        }
-
-        private static void UpdatePendingRuns(DbContext db, XactJobPeriodic periodicJob, PeriodicChange change, List<XactJob> pendingRuns)
-        {
-            if (change == PeriodicChange.Exclusions)
-            {
-                ReplacePendingRuns(db, periodicJob, pendingRuns);
-            }
-            else
-            {
-                // the new version's run is only added to the context: the query didn't return it
-                db.Set<XactJob>().RemoveRange(pendingRuns.Where(j => (j.PeriodicJobVersion ?? 1) != periodicJob.Version));
-            }
         }
 
         /// <summary>
@@ -290,10 +262,10 @@ namespace XactJobs
         /// A paused job has no pending run: the next one is scheduled when it's resumed.
         /// </summary>
         /// <returns>
-        /// The periodic job, and what the caller does to its pending runs: for a change of the exclusions alone of an active one, whose
-        /// version stays, it replaces them (their times the old exclusions gave); for a new version, it deletes those of the old ones.
+        /// The periodic job, and whether only the exclusions of an active one changed: its version stays, and the caller replaces its
+        /// pending runs (<see cref="ReplacePendingRuns"/>), whose times the old exclusions gave.
         /// </returns>
-        private static (XactJobPeriodic PeriodicJob, PeriodicChange Change) AddOrUpdatePeriodic(
+        private static (XactJobPeriodic PeriodicJob, bool IsExclusionsChange) AddOrUpdatePeriodic(
             DbContext db, XactJobPeriodic? periodicJob, LambdaExpression lambdaExp, string id, XactCronSchedule schedule, string? queue)
         {
             if (schedule.CronExpression == null) throw new ArgumentException("The schedule has no cron expression.", nameof(schedule));
@@ -318,18 +290,16 @@ namespace XactJobs
                     {
                         ScheduleNextRun(db, periodicJob);
                     }
-
-                    return (periodicJob, PeriodicChange.Definition);
                 }
                 else if (periodicJob.Exclusions != templateJob.Exclusions)
                 {
                     periodicJob.UpdateExclusions(templateJob.Exclusions);
 
-                    return (periodicJob, periodicJob.IsActive ? PeriodicChange.Exclusions : PeriodicChange.None);
+                    return (periodicJob, periodicJob.IsActive);
                 }
             }
 
-            return (periodicJob, PeriodicChange.None);
+            return (periodicJob, false);
         }
 
         /// <summary>
@@ -443,6 +413,26 @@ namespace XactJobs
         {
             return new CronUtil.CronSequenceGenerator(periodicJob.CronExpression, CronUtil.CronTimeZones.Find(periodicJob.TimeZone), periodicJob.Exclusions)
                 .NextUtc(DateTime.UtcNow);
+        }
+
+        /// <summary>
+        /// A pending run of no current version (an old version, or a deleted periodic job) is skipped by the worker that claims it. Only its
+        /// hosts could claim it, though, and they may be gone (a change of the hosts is a new version): its hosts are cleared, so that any
+        /// host skips it. Not deleted, so that nodes changing a definition at the same time don't conflict. Not a leased run: it's running.
+        /// The reconciliation calls it, in its locked transaction. Returns the runs released.
+        /// </summary>
+        internal static Task<int> JobReleaseHostsOfRunsToSkipAsync(this DbContext dbContext, CancellationToken cancellationToken)
+        {
+            var now = DateTime.UtcNow;
+
+            return dbContext.Set<XactJob>()
+                .Where(j => j.PeriodicJobId != null
+                    && (j.HostsAllowed != null || j.HostsForbidden != null)
+                    && (j.LeasedUntil == null || j.LeasedUntil < now)
+                    && !dbContext.Set<XactJobPeriodic>().Any(p => p.Id == j.PeriodicJobId && p.Version == (j.PeriodicJobVersion ?? 1)))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(j => j.HostsAllowed, (string?)null)
+                    .SetProperty(j => j.HostsForbidden, (string?)null), cancellationToken);
         }
 
         internal static XactJob ScheduleNextRun(this DbContext dbContext, XactJobPeriodic periodicJob)

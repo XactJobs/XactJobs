@@ -112,6 +112,9 @@ namespace XactJobs.DependencyInjection
                     await ReconcilePeriodicJobsAsync(db, token)
                         .ConfigureAwait(false);
 
+                    await ReleaseHostsOfRunsToSkipAsync(db, token)
+                        .ConfigureAwait(false);
+
                     await tx.CommitAsync(token)
                         .ConfigureAwait(false);
                 }
@@ -173,6 +176,17 @@ namespace XactJobs.DependencyInjection
 
             await db.SaveChangesAsync(cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        private async Task ReleaseHostsOfRunsToSkipAsync(TDbContext db, CancellationToken cancellationToken)
+        {
+            var released = await db.JobReleaseHostsOfRunsToSkipAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (released > 0)
+            {
+                Logger.LogInformation("Cleared the hosts of {Count} pending runs of old periodic job versions, so that any host skips them", released);
+            }
         }
     }
 }
