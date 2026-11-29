@@ -1,0 +1,16 @@
+@model HostsBadgeModel
+@using XactJobs.Internal
+@if (Model.HostsAllowed != null)
+{
+    var hosts = string.Join(", ", XactJobHosts.Parse(Model.HostsAllowed));
+    <span class="badge bg-body-secondary text-body-emphasis border text-wrap" title="Only the workers of these hosts may claim it: @hosts">
+        <i class="bi bi-hdd-network"></i> on @hosts
+    </span>
+}
+@if (Model.HostsForbidden != null)
+{
+    var hosts = string.Join(", ", XactJobHosts.Parse(Model.HostsForbidden));
+    <span class="badge bg-body-secondary text-body-emphasis border text-wrap" title="The workers of these hosts must not claim it: @hosts">
+        <i class="bi bi-hdd-network"></i> not on @hosts
+    </span>
+}

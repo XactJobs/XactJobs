@@ -1,4 +1,4 @@
-@model XactJobs.UI.Pages.Periodic.IndexModel
+﻿@model XactJobs.UI.Pages.Periodic.IndexModel
 
 @if (Model.Jobs.Items.Count == 0)
 {
@@ -46,6 +46,7 @@ else
                                 {
                                     <div class="small text-muted text-wrap" title="The local times the job doesn't run at">except @job.Exclusions</div>
                                 }
+                                <partial name="~/Areas/XactJobs/Pages/Partials/_HostsBadge.cshtml" model="new HostsBadgeModel(job.HostsAllowed, job.HostsForbidden)" />
                             </td>
                             <td>
                                 @if (job.IsActive)

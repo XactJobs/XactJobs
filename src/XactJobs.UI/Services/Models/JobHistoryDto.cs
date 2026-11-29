@@ -23,6 +23,12 @@ public record JobHistoryDto
     /// </summary>
     public DateTime? OriginallyScheduledAt { get; init; }
 
+    /// <summary>The only hosts whose workers may claim the job, as stored (<c>;host-a;host-b;</c>), or null for any host.</summary>
+    public string? HostsAllowed { get; init; }
+
+    /// <summary>The hosts whose workers must not claim the job, as stored (<c>;host-a;host-b;</c>), or null.</summary>
+    public string? HostsForbidden { get; init; }
+
     /// <summary>A run of a periodic job: the state it started with.</summary>
     public string? PreviousState { get; init; }
 

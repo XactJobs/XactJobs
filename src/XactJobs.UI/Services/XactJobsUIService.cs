@@ -1010,7 +1010,9 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
         BatchId = j.BatchId,
         AwaitsBatchId = j.AwaitsBatchId,
         ContinuationCondition = j.ContinuationCondition,
-        OriginallyScheduledAt = j.OriginallyScheduledAt != j.ScheduledAt ? j.OriginallyScheduledAt : null
+        OriginallyScheduledAt = j.OriginallyScheduledAt != j.ScheduledAt ? j.OriginallyScheduledAt : null,
+        HostsAllowed = j.HostsAllowed,
+        HostsForbidden = j.HostsForbidden
     };
 
     private static readonly Expression<Func<XactJobHistory, JobHistoryDto>> ToJobHistoryDto = h => new JobHistoryDto
@@ -1031,7 +1033,9 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
         ContinuationCondition = h.ContinuationCondition,
         OriginallyScheduledAt = h.OriginallyScheduledAt != h.ScheduledAt ? h.OriginallyScheduledAt : null,
         PreviousState = h.PreviousState,
-        State = h.State
+        State = h.State,
+        HostsAllowed = h.HostsAllowed,
+        HostsForbidden = h.HostsForbidden
     };
 
     private Task<XactJob?> FindJobAsync(JobKey key, CancellationToken ct)
@@ -1084,6 +1088,8 @@ public class XactJobsUIService<TDbContext> : IXactJobsUIService
             CronExpression = p.CronExpression,
             TimeZone = p.TimeZone,
             Exclusions = p.Exclusions,
+            HostsAllowed = p.HostsAllowed,
+            HostsForbidden = p.HostsForbidden,
             TypeName = p.TypeName,
             MethodName = p.MethodName,
             Queue = p.Queue,
