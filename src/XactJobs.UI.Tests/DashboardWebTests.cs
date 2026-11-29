@@ -106,6 +106,34 @@ public partial class DashboardWebTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Tables_ShowTheHostsAJobMayRunOn_OrNot()
+    {
+        var client = await StartAsync(o => o.AllowAnonymous());
+
+        await WithDbAsync(async db =>
+        {
+            db.JobEnsurePeriodic<SampleJobs>(x => x.Run(), "on-hosts", new XactCronSchedule("0 0 0 * * *").OnHosts("app-02"));
+            db.JobEnqueue<SampleJobs>(x => x.Run()).OnHosts("App-01", "app-03").NotOnHosts("app-04");
+
+            var cancelled = db.JobEnqueue<SampleJobs>(x => x.Run()).OnHosts("app-05");
+
+            db.JobHistory.Add(XactJobHistory.CreateFromJob(cancelled, DateTime.UtcNow, XactJobStatus.Cancelled, 0, null));
+            db.Jobs.Remove(cancelled);
+
+            return await db.SaveChangesAsync();
+        });
+
+        var scheduled = await client.GetStringAsync("/XactJobs/scheduled?handler=Table&p=1");
+
+        Assert.Contains("on app-01, app-03", scheduled);
+        Assert.Contains("not on app-04", scheduled);
+        Assert.Contains("on app-02", scheduled);
+
+        Assert.Contains("on app-02", await client.GetStringAsync("/XactJobs/periodic?handler=Table&p=1"));
+        Assert.Contains("on app-05", await client.GetStringAsync("/XactJobs/history/cancelled?handler=Table&p=1"));
+    }
+
+    [Fact]
     public async Task ScheduledPage_ShowsAwaitingContinuations_AndLinksToTheirBatch()
     {
         var client = await StartAsync(o => o.AllowAnonymous());

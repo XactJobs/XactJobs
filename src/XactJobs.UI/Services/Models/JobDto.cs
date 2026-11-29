@@ -1,4 +1,4 @@
-namespace XactJobs.UI.Services.Models;
+﻿namespace XactJobs.UI.Services.Models;
 
 public record JobDto
 {
@@ -20,6 +20,12 @@ public record JobDto
     /// The job gets it as XactJobContext.OriginallyScheduledAt.
     /// </summary>
     public DateTime? OriginallyScheduledAt { get; init; }
+
+    /// <summary>The only hosts whose workers may claim the job, as stored (<c>;host-a;host-b;</c>), or null for any host.</summary>
+    public string? HostsAllowed { get; init; }
+
+    /// <summary>The hosts whose workers must not claim the job, as stored (<c>;host-a;host-b;</c>), or null.</summary>
+    public string? HostsForbidden { get; init; }
 
     /// <summary>For a continuation that waits for its batch: the jobs left in the batch.</summary>
     public int? BatchJobsLeft { get; init; }

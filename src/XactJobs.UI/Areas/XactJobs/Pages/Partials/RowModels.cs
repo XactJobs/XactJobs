@@ -1,10 +1,13 @@
-using XactJobs.UI.Services.Models;
+﻿using XactJobs.UI.Services.Models;
 
 namespace XactJobs.UI.Pages;
 
 /// <summary>
 /// The badges of a job of a batch, or of a continuation. A badge for <paramref name="CurrentBatchId"/> isn't shown, it's the page's own batch.
 /// </summary>
+/// <summary>The hosts a job may run on, or not, as stored (<c>;host-a;host-b;</c>): a badge for each list that's set.</summary>
+internal record HostsBadgeModel(string? HostsAllowed, string? HostsForbidden);
+
 public record BatchBadgesModel(XactJobsPageModel Owner, Guid? BatchId, Guid? AwaitsBatchId, string? Condition, Guid? CurrentBatchId = null);
 
 /// <summary>
