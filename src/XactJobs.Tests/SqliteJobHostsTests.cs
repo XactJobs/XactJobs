@@ -114,6 +114,49 @@ public sealed class SqliteJobHostsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PeriodicJobMovedToAnotherHost_ItsOldRunCanBeSkippedByAnyHost()
+    {
+        const string hourly = "0 0 * * * *";
+
+        // on a host that's gone
+        await using (var db = CreateDb())
+        {
+            db.JobEnsurePeriodic<HostJobs>(x => x.Run(), "moved", new XactCronSchedule(hourly).OnHosts("gone"));
+
+            await db.SaveChangesAsync();
+        }
+
+        CreateHost(o => o
+            .WithHostId("node-1")
+            .WithPeriodicJob<HostJobs>(x => x.Run(), "moved", new XactCronSchedule(hourly).OnHosts("node-1")));
+
+        await _host!.StartAsync();
+
+        // the scheduler's first cycle ensures the new version, then clears the hosts of the old one's run
+        var deadline = DateTime.UtcNow + WaitTimeout;
+
+        while (true)
+        {
+            await using var db = CreateDb();
+
+            var version = (await db.PeriodicJobs.AsNoTracking().SingleAsync(p => p.Id == "moved")).Version;
+            var runs = await db.Jobs.AsNoTracking().Where(j => j.PeriodicJobId == "moved").ToListAsync();
+
+            if (runs.Count == 2 && runs.Single(j => j.PeriodicJobVersion != version).HostsAllowed == null)
+            {
+                Assert.Equal(";node-1;", runs.Single(j => j.PeriodicJobVersion == version).HostsAllowed);
+                break;
+            }
+
+            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the old run's hosts to be cleared");
+
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(1, _logs.Count("Cleared the hosts of 1 pending runs"));
+    }
+
+    [Fact]
     public async Task Workers_WithoutAHostId_AreTheMachine()
     {
         CreateHost();

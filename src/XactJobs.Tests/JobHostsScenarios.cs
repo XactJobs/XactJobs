@@ -192,11 +192,23 @@ public sealed class JobHostsScenarios(Action<DbContextOptionsBuilder> configure)
             Assert.NotEqual(version, periodicJob.Version);
             Assert.Equal((";host-b;", (string?)null), (periodicJob.HostsAllowed, periodicJob.HostsForbidden));
 
-            // the old version's run is deleted: only host-a could claim it, which may be gone
-            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id);
+            var run = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == periodicJob.Version);
 
-            Assert.Equal(periodicJob.Version, run.PeriodicJobVersion);
             Assert.Equal((";host-b;", (string?)null), (run.HostsAllowed, run.HostsForbidden));
+
+            // the old version's run waits for host-a, which may be gone: the reconciliation clears its hosts, so any host skips it
+            var oldRun = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == version);
+
+            Assert.Equal(";host-a;", oldRun.HostsAllowed);
+            Assert.Equal(1, await db.JobReleaseHostsOfRunsToSkipAsync(CancellationToken.None));
+
+            oldRun = await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == version);
+
+            Assert.Equal(((string?)null, (string?)null), (oldRun.HostsAllowed, oldRun.HostsForbidden));
+            Assert.Equal(";host-b;", (await db.Jobs.AsNoTracking().SingleAsync(j => j.PeriodicJobId == id && j.PeriodicJobVersion == periodicJob.Version)).HostsAllowed);
+
+            // nothing left to release
+            Assert.Equal(0, await db.JobReleaseHostsOfRunsToSkipAsync(CancellationToken.None));
 
             // the chain of runs got lost: the dashboard's Trigger starts it again
             await db.Jobs.Where(j => j.Queue == queue && j.PeriodicJobId == id).ExecuteDeleteAsync();

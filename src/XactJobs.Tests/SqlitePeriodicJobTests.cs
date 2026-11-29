@@ -325,9 +325,6 @@ public class SqlitePeriodicJobTests : IDisposable
         Assert.Equal("America/New_York", zoned.TimeZone);
         Assert.NotEqual(versionInUtc, zoned.Version);
         Assert.True(await _context.Jobs.AnyAsync(j => j.PeriodicJobId == "moving" && j.PeriodicJobVersion == zoned.Version));
-
-        // the old version's run is deleted
-        Assert.Equal(1, await _context.Jobs.CountAsync(j => j.PeriodicJobId == "moving"));
     }
 
     [Fact]
