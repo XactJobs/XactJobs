@@ -1,4 +1,4 @@
-// Copyright (c) 2025 XactJobs
+﻿// Copyright (c) 2025 XactJobs
 // Licensed under the MIT License. See LICENSE in the repository root.
 
 using System.Linq.Expressions;
@@ -102,7 +102,7 @@ namespace XactJobs.Internal
 
                         ids[attribute.Id] = method;
 
-                        definitions.Add(new Definition(attribute.Id, new XactCronSchedule(attribute.CronExpression, attribute.TimeZone) { Exclusions = attribute.Exclusions }, attribute.Queue, BuildExpression(type, method, attribute.Config)));
+                        definitions.Add(new Definition(attribute.Id, ToSchedule(attribute), attribute.Queue, BuildExpression(type, method, attribute.Config)));
                     }
                 }
             }
@@ -182,7 +182,36 @@ namespace XactJobs.Internal
                 return $"invalid exclusions '{attribute.Exclusions}': {ex.Message}";
             }
 
+            try
+            {
+                if (attribute.OnHosts != null) XactJobHosts.ToList(attribute.OnHosts, nameof(attribute.OnHosts));
+            }
+            catch (ArgumentException ex)
+            {
+                return $"invalid OnHosts: {ex.Message}";
+            }
+
+            try
+            {
+                if (attribute.NotOnHosts != null) XactJobHosts.ToList(attribute.NotOnHosts, nameof(attribute.NotOnHosts));
+            }
+            catch (ArgumentException ex)
+            {
+                return $"invalid NotOnHosts: {ex.Message}";
+            }
+
             return null;
+        }
+
+        /// <summary>The attribute's schedule, as <c>WithPeriodicJob</c> would get it. The attribute is valid (see <see cref="Validate"/>).</summary>
+        private static XactCronSchedule ToSchedule(XactPeriodicJobAttribute attribute)
+        {
+            var schedule = new XactCronSchedule(attribute.CronExpression, attribute.TimeZone) { Exclusions = attribute.Exclusions };
+
+            if (attribute.OnHosts != null) schedule = schedule.OnHosts(attribute.OnHosts);
+            if (attribute.NotOnHosts != null) schedule = schedule.NotOnHosts(attribute.NotOnHosts);
+
+            return schedule;
         }
 
         /// <summary>

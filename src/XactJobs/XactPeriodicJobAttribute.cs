@@ -1,4 +1,4 @@
-// Copyright (c) 2025 XactJobs
+﻿// Copyright (c) 2025 XactJobs
 // Licensed under the MIT License. See LICENSE in the repository root.
 
 namespace XactJobs
@@ -48,5 +48,18 @@ namespace XactJobs
         /// <see cref="XactCronSchedule.Exclusions"/>. Changing it doesn't change the definition: the pending run moves.
         /// </summary>
         public string? Exclusions { get; set; }
+
+        /// <summary>
+        /// The only hosts whose workers may claim the job's runs, e.g. <c>OnHosts = ["scan-01", "scan-02"]</c>: see
+        /// <see cref="XactCronSchedule.OnHosts(IEnumerable{string})"/>. Any host if it's not set. Part of the definition: a change makes
+        /// a new version.
+        /// </summary>
+        public string[]? OnHosts { get; set; }
+
+        /// <summary>
+        /// The hosts whose workers must not claim the job's runs: see <see cref="XactCronSchedule.NotOnHosts(IEnumerable{string})"/>.
+        /// Part of the definition: a change makes a new version.
+        /// </summary>
+        public string[]? NotOnHosts { get; set; }
     }
 }

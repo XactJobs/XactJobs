@@ -836,6 +836,13 @@ dbContext.JobEnqueue<ReportBuilder>(x => x.Build(reportId)).NotOnHosts("app-03")
 
 // a periodic job: on its schedule
 options.WithPeriodicJob<ScanImporter>(x => x.ImportAll(), "scan_import", new XactCronSchedule("0 */10 * * * *").OnHosts("scan-01"));
+
+// or on its attribute
+public class ScanJobs
+{
+    [XactPeriodicJob("scan_cleanup", CronExpressions.Daily, OnHosts = ["scan-01"])]
+    public void Cleanup() { }
+}
 ```
 
 The claims filter on the host, so a host never leases a job it may not run, and a job no running host may claim waits. Retries keep the

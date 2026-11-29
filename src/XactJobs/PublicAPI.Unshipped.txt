@@ -18,3 +18,7 @@ XactJobs.XactJobPeriodic.HostsForbidden.get -> string?
 XactJobs.XactJobsOptions<TDbContext>.HostId.get -> string?
 XactJobs.XactJobsOptions<TDbContext>.HostId.set -> void
 XactJobs.XactJobsOptionsBuilder<TDbContext>.WithHostId(string! hostId) -> XactJobs.XactJobsOptionsBuilder<TDbContext!>!
+XactJobs.XactPeriodicJobAttribute.NotOnHosts.get -> string![]?
+XactJobs.XactPeriodicJobAttribute.NotOnHosts.set -> void
+XactJobs.XactPeriodicJobAttribute.OnHosts.get -> string![]?
+XactJobs.XactPeriodicJobAttribute.OnHosts.set -> void
