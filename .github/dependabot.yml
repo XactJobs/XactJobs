@@ -10,8 +10,8 @@ updates:
       nuget:
         patterns: ['*']
     ignore:
-      # major versions by hand: EF Core 9 stays on net8.0 and net9.0 (EF Core 10 only targets net10.0), Pomelo
-      # stays on EF Core 9, and a new .NET version is a change of the target frameworks
+      # major versions by hand: each target framework stays on the EF Core of its own major version, and
+      # a new .NET version is a change of the target frameworks
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
 

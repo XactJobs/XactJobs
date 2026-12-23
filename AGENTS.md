@@ -46,19 +46,19 @@ The dashboard is tested in `src/XactJobs.UI.Tests/` (SQLite and an in-memory tes
 
 The tests in `src/XactJobs.Tests/Postgres/` and `src/XactJobs.Tests/Databases/` run against real databases in containers (Testcontainers), and are skipped if Docker isn't running. `Databases/` is one suite that runs on PostgreSQL, MySQL, SQL Server and Oracle. PostgreSQL runs as 16, 17 and 18, each with its own container, fixture (`Postgres16Fixture`...) and test classes (`Postgres16IntegrationTests`...), in `Postgres/` too. The first run downloads the images (about 5 GB). The images have exact versions (in `Postgres/PostgresFixture.cs` and `Databases/DatabaseFixture.cs`), so every machine tests the same ones: a moving tag (`mysql:8`) stays at the version a machine pulled first, and query plans differ between versions. Update them on purpose, and run the suites of that database.
 
-On a small machine (e.g. 8 GB of RAM), run them one framework and one database at a time: `dotnet test` runs both frameworks at once, and xUnit runs the database classes in parallel, which starts several SQL Server and Oracle containers together, and they fail to start or time out.
+On a small machine (e.g. 8 GB of RAM), run them one framework and one database at a time: `dotnet test` runs all the frameworks at once, and xUnit runs the database classes in parallel, which starts several SQL Server and Oracle containers together, and they fail to start or time out.
 
 ```bash
 dotnet build src/XactJobs.Tests/XactJobs.Tests.csproj
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName!~XactJobs.Tests.Databases&FullyQualifiedName!~XactJobs.Tests.Postgres"
 # then each PostgreSQL version of Postgres/: Postgres16, Postgres17, Postgres18
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Postgres.Postgres16"
-# then each database of Databases/: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net9.0 only), SqlServer, Oracle (not net11.0)
+# then each database of Databases/: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net8.0 and net9.0), SqlServer, Oracle (not net11.0)
 # (the prefix runs both suites of the database: its *IntegrationTests and *DashboardTests)
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Databases.Oracle"
 ```
 
-Then the same with `-f net10.0` and `-f net11.0`.
+Then the same with `-f net8.0`, `-f net10.0` and `-f net11.0`.
 
 On GitHub, `.github/workflows/tests.yml` runs on pull requests and pushes to main, unless they only change `website/`, `docs/` or Markdown files: a Release build of the solution, and one job per suite and framework with the same filters (Core with the dashboard tests, then each database), each on its own runner. A job fails if its suite ran no tests or skipped any, since the database tests skip themselves without Docker. A new database or suite needs its entry in the matrix. `website-check.yml` builds the website on pull requests that change it.
 
@@ -96,7 +96,7 @@ The docs pages (`website/src/content/docs/docs/`) follow the README and the code
 - The public API (PublicApiAnalyzers, in `Package.props`): `PublicAPI.Shipped.txt` (as of the last release, 1.0.0-rc7) and `PublicAPI.Unshipped.txt` (changes since, removals as `*REMOVED*`) in `src/XactJobs/` and `src/XactJobs.UI/`. A public change fails the build (RS0016, RS0017) until it's listed: `dotnet format analyzers <project> --diagnostics RS0016 --severity info` adds new entries (it doesn't add removals). On a release, Unshipped moves into Shipped. New types are internal unless users need them; the tests and benchmarks reach internals through `InternalsVisibleTo`. RS0026/RS0027 (overloads with optional parameters) stay on: they only check API that isn't shipped, so a new overload can't make existing calls ambiguous. Semver from 1.0: website `upgrading.md#versions`
 - Package validation (`EnablePackageValidation`, in `Package.props`): each pack is compared with `PackageValidationBaselineVersion` (a release on nuget.org, downloaded once; which one: below) and between its target frameworks. A removed or changed API fails the build unless it's in the project's `CompatibilitySuppressions.xml` (generate it with `-p:ApiCompatGenerateSuppressionFile=true`, only for an intended break: XactJobs.UI's has the dashboard's API changes of 1.0.0-rc4 and the notifier in `XactJobsUIService`'s constructor; the core's has the removal of `QuickPoll<TDbContext>` and `QuickPollChannels`/`QuickPollChannel` becoming internal). On a release, `PublicAPI.Unshipped.txt` moves into `PublicAPI.Shipped.txt` (the `*REMOVED*` entries delete their shipped lines). The baseline is the first release of the version line (x.y.0), as dotnet/runtime does (10.0.16 is validated against 10.0.0): patch releases don't move it, since they add no API, and a break since x.y.0 stays in the suppressions while it exists. Once a minor or major release is on nuget.org, the baseline becomes it and the suppressions are deleted. Prereleases keep the baseline of the last stable release, or of the first prerelease before 1.0.0 (1.0.0-rc1)
 - `SECURITY.md` (private reports in the Security tab), `CONTRIBUTING.md` (the test commands above, what a change includes), `ROADMAP.md` (1.0, semver, what's not planned), `.github/ISSUE_TEMPLATE/` (bug and feature forms; blank issues for questions)
-- `.github/dependabot.yml`: NuGet, npm and Actions once a month, one grouped pull request each; NuGet without major versions (EF Core 9 stays on net8.0 and net9.0, Pomelo on EF Core 9). The database images in the tests aren't updated by it (exact versions, on purpose)
+- `.github/dependabot.yml`: NuGet, npm and Actions once a month, one grouped pull request each; NuGet without major versions (each framework stays on its own EF Core). The database images in the tests aren't updated by it (exact versions, on purpose)
 - `.github/workflows/codeql.yml`: C#, the dashboard's own scripts and the workflows, without a build (`build-mode: none`), on pull requests, pushes to main and weekly; the vendored `Assets/lib` and the website are ignored
 
 ## Architecture Overview
@@ -296,11 +296,11 @@ XactJobs is a .NET library for background job processing with full database tran
 
 ## Target Frameworks
 
-- net8.0, net9.0, net10.0, net11.0 (library): EF Core 9 on net8.0 and net9.0, EF Core 10 on net10.0, EF Core 11 on net11.0, because EF Core 10 and 11 only target their own framework
-- net9.0, net10.0, net11.0 (tests, benchmarks), to cover the three EF Core versions. A provider is referenced only on the frameworks whose EF Core it supports, and defines its constant there (`MYSQL`, `ORACLE`, `POMELO` in `XactJobs.Tests.csproj`; `MYSQL` in the benchmarks), which the code that uses it checks (`#if`): MySQL's official provider and Oracle on net9.0 and net10.0 (no release for EF Core 11 yet: MySQL only has a preview, built against an EF Core 11 preview), Pomelo on net9.0 only (no EF Core 10 release). When a provider supports a newer EF Core, add its package to that framework's group and its constant to that framework, and remove the framework from its excludes in `tests.yml`
+- net8.0, net9.0, net10.0, net11.0 (library): each with the EF Core of its own major version, so an app never has to move to a newer one than its .NET. On net8.0 the EF Core range, in both packages, excludes 9 (which also targets net8.0): `ExecuteUpdate` and `ExecuteDelete` moved to another class in EF Core 9, so a build against 8 fails with it at runtime (`MissingMethodException`)
+- net8.0 (tests), net9.0, net10.0, net11.0 (tests, benchmarks), to cover the four EF Core versions. A provider is referenced only on the frameworks whose EF Core it supports, and defines its constant there (`MYSQL`, `ORACLE`, `POMELO` in `XactJobs.Tests.csproj`; `MYSQL` in the benchmarks), which the code that uses it checks (`#if`): MySQL's official provider and Oracle on net8.0, net9.0 and net10.0 (no release for EF Core 11 yet: MySQL only has a preview, built against an EF Core 11 preview), Pomelo on net8.0 and net9.0 (no EF Core 10 release). When a provider supports a newer EF Core, add its package to that framework's group and its constant to that framework, and remove the framework from its excludes in `tests.yml`
 - EF Core 11: an index's `Properties` are `IPropertyBase` (they can be complex properties); the tests cast to `IProperty` (`ModelIndexTests`)
 - EF Core 11 on SQL Server puts `SET NOCOUNT OFF;` before `ExecuteUpdate` and `ExecuteDelete` (so their row counts are right in a session with `NOCOUNT` on): code that reads a command's text must allow it (`QueryPlanScenarios.Statement`)
-- `System.Security.Cryptography.Pkcs` 9.0.23 is pinned on net9.0 and net10.0 only (tests, benchmarks): their SqlClient brings an older one with known vulnerabilities; EF Core 11's SqlClient brings 10.0.13, and the pin would be a downgrade (NU1605)
+- `System.Security.Cryptography.Pkcs` 9.0.23 is pinned on net8.0 (tests), net9.0 and net10.0 only (tests, benchmarks): their SqlClient brings an older one with known vulnerabilities; EF Core 11's SqlClient brings 10.0.13, and the pin would be a downgrade (NU1605)
 
 ## Third-Party Code
 

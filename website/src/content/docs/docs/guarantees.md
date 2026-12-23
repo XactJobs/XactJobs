@@ -62,12 +62,12 @@ PostgreSQL 16, 17 and 18, SQL Server, MySQL (both EF providers), Oracle and SQLi
 
 | | Supported | Tested on every pull request |
 |---|---|---|
-| .NET | 8, 9, 10, 11 | 9, 10 and 11 (the library also builds for 8) |
-| EF Core | 9 (on .NET 8 and 9), 10 (on .NET 10), 11 (on .NET 11) | 9, 10 and 11 |
+| .NET | 8, 9, 10, 11 | 8, 9, 10 and 11 |
+| EF Core | 8 (on .NET 8), 9 (on .NET 9), 10 (on .NET 10), 11 (on .NET 11) | 8, 9, 10 and 11 |
 | PostgreSQL | as your EF provider supports | 16, 17, 18 |
 | SQL Server | as your EF provider supports | 2022 |
-| MySQL | 8.0 or later (not MariaDB) | 8.4, with MySql.EntityFrameworkCore on EF Core 9 and 10, and Pomelo on EF Core 9 |
-| Oracle | 12c or later | 23 Free, on EF Core 9 and 10 |
+| MySQL | 8.0 or later (not MariaDB) | 8.4, with MySql.EntityFrameworkCore on EF Core 8, 9 and 10, and Pomelo on EF Core 8 and 9 |
+| Oracle | 12c or later | 23 Free, on EF Core 8, 9 and 10 |
 | SQLite | as your EF provider supports | Microsoft.Data.Sqlite |
 
 A new .NET or EF Core version is added when it's released. A database whose provider doesn't support it yet (on EF Core 11: MySQL and
