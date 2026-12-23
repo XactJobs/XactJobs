@@ -56,6 +56,11 @@ changed since. Such jobs aren't found now, and fail once the 24 hours below have
 the same method replaces them. The one exception is a method that only adds parameters with default values after the stored ones,
 which runs with the defaults (see [Changing a job](../jobs/#changing-a-job)).
 
+On .NET 8, XactJobs uses EF Core 8, not 9 as before, so an app on .NET 8 can stay on EF Core 8. An app on .NET 8 that uses EF Core 9
+has to go back to EF Core 8, or move to .NET 9: NuGet reports it with an error (NU1107) or a warning
+(NU1608), and XactJobs would fail at runtime.
+Upgrade `XactJobs` and `XactJobs.UI` together: an older `XactJobs.UI` on .NET 8 needs EF Core 9, and NuGet doesn't report it.
+
 A worker that doesn't have a job's type or method puts the job back for another node, for 24 hours, instead of failing it: see
 [Rolling deployments](../jobs/#rolling-deployments).
 

@@ -5,7 +5,7 @@ what it does before you write it: XactJobs keeps a small API on purpose (see the
 
 ## Building
 
-You need the .NET 8, 9 and 10 SDKs. The tests of real databases need Docker.
+You need the .NET 11 SDK, and the .NET 8, 9 and 10 runtimes (or SDKs). The tests of real databases need Docker.
 
 ```bash
 dotnet build src/XactJobs.sln
@@ -20,7 +20,7 @@ The tests in `src/XactJobs.Tests/Databases/` and `src/XactJobs.Tests/Postgres/` 
 SQL Server, MySQL and Oracle in containers (Testcontainers), and skip themselves without Docker. The first run
 downloads the images, about 5 GB.
 
-`dotnet test src/XactJobs.sln` runs everything at once: both frameworks, and several database containers in parallel.
+`dotnet test src/XactJobs.sln` runs everything at once: every framework, and several database containers in parallel.
 On a machine with less than 16 GB of RAM, run one framework and one database at a time:
 
 ```bash
@@ -30,14 +30,14 @@ dotnet build src/XactJobs.Tests/XactJobs.Tests.csproj
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName!~XactJobs.Tests.Databases&FullyQualifiedName!~XactJobs.Tests.Postgres"
 dotnet test -f net9.0 src/XactJobs.UI.Tests/XactJobs.UI.Tests.csproj
 
-# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net9.0 only), SqlServer, Oracle (not net11.0)
+# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net8.0 and net9.0), SqlServer, Oracle (not net11.0)
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Databases.SqlServer"
 
 # and the PostgreSQL-only tests of one version
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Postgres.Postgres16"
 ```
 
-Then the same with `-f net10.0` (EF Core 10) and `-f net11.0` (EF Core 11). A pull request runs all of them on GitHub, each suite on its own runner,
+Then the same with `-f net8.0` (EF Core 8), `-f net10.0` (EF Core 10) and `-f net11.0` (EF Core 11). A pull request runs all of them on GitHub, each suite on its own runner,
 so it's fine to run only the databases your change touches.
 
 A fix comes with a test that fails without it. A change to the behavior of the workers, the claims or the SQL needs

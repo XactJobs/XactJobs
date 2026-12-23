@@ -33,7 +33,7 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
-  # the whole solution in Release: the library on net8.0 too, the benchmarks and the test web app
+  # the whole solution in Release: every framework, the benchmarks and the test web app
   build:
     name: Build (Release)
     runs-on: ubuntu-latest
@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net9.0, net10.0, net11.0]
+        framework: [net8.0, net9.0, net10.0, net11.0]
         name: [Core, Postgres16, Postgres17, Postgres18, OfficialMySql, PomeloMySql, SqlServer, Oracle]
         # the providers without a release for the framework's EF Core aren't referenced there (see XactJobs.Tests.csproj)
         exclude:
@@ -79,6 +79,7 @@ jobs:
         with:
           # the latest SDK builds every framework of the projects, also when only one is tested
           dotnet-version: |
+            8.0.x
             9.0.x
             10.0.x
             11.0.x

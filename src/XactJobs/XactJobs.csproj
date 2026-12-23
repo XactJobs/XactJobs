@@ -28,7 +28,7 @@
 		<InternalsVisibleTo Include="XactJobs.UI" />
 	</ItemGroup>
 
-	<!-- EF Core 11 only targets net11.0, EF Core 10 only net10.0, and EF Core 9 targets net8.0 -->
+	<!-- each framework has the EF Core of its own major version, so an app never has to move to a newer one than its .NET -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
 	</ItemGroup>
@@ -37,8 +37,13 @@
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
 	</ItemGroup>
 
-	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'">
+	<ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.23" />
+	</ItemGroup>
+
+	<!-- not EF Core 9 or later: it moved ExecuteUpdate and ExecuteDelete to another class, so this build would fail with it at runtime -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="[8.0.34, 9.0.0)" />
 	</ItemGroup>
 
 </Project>
