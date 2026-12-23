@@ -4,7 +4,7 @@ Jobs are saved alongside your business data and only execute if your transaction
 
 Supports **SQL Server, PostgreSQL, MySQL, Oracle and SQLite**, on .NET 8, 9, 10 and 11.
 
-XactJobs uses the EF Core version of your .NET: EF Core 8 on .NET 8, 9 on .NET 9, 10 on .NET 10, and 11 on .NET 11, so your database provider has to support that version. For MySQL, see [which provider to use](#mysql). On .NET 11, MySQL and Oracle have no EF Core 11 provider yet (MySQL's official provider only has a preview, built against an EF Core 11 preview): use .NET 10 for them until their providers support EF Core 11.
+XactJobs uses the EF Core version of your .NET: EF Core 8 on .NET 8, 9 on .NET 9, 10 on .NET 10, and 11 on .NET 11, so your database provider has to support that version. For MySQL, see [which provider to use](#mysql). On .NET 11, MySQL has no EF Core 11 provider yet (the official one only has a preview, built against an EF Core 11 preview): use .NET 10 for it until its provider supports EF Core 11.
 
 The docs are also on the website, page by page: [xactjobs.com](https://xactjobs.com/).
 

@@ -67,10 +67,8 @@ jobs:
             framework: net10.0
           - name: PomeloMySql
             framework: net11.0
-          # MySQL's official provider and Oracle's don't support EF Core 11 yet
+          # MySQL's official provider doesn't support EF Core 11 yet
           - name: OfficialMySql
-            framework: net11.0
-          - name: Oracle
             framework: net11.0
     steps:
       - uses: actions/checkout@v7
