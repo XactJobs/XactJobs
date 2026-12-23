@@ -67,11 +67,11 @@ PostgreSQL 16, 17 and 18, SQL Server, MySQL (both EF providers), Oracle and SQLi
 | PostgreSQL | as your EF provider supports | 16, 17, 18 |
 | SQL Server | as your EF provider supports | 2022 |
 | MySQL | 8.0 or later (not MariaDB) | 8.4, with MySql.EntityFrameworkCore on EF Core 8, 9 and 10, and Pomelo on EF Core 8 and 9 |
-| Oracle | 12c or later | 23 Free, on EF Core 8, 9 and 10 |
+| Oracle | 12c or later | 23 Free, on EF Core 8, 9, 10 and 11 |
 | SQLite | as your EF provider supports | Microsoft.Data.Sqlite |
 
-A new .NET or EF Core version is added when it's released. A database whose provider doesn't support it yet (on EF Core 11: MySQL and
-Oracle) is tested on it once the provider does. A version is dropped only when Microsoft no longer supports it, in a minor
+A new .NET or EF Core version is added when it's released. A database whose provider doesn't support it yet (on EF Core 11: MySQL)
+is tested on it once the provider does. A version is dropped only when Microsoft no longer supports it, in a minor
 version, announced in the release notes. The database images the tests use have exact versions, so every run tests the same ones.
 
 [retry]: https://github.com/XactJobs/XactJobs/blob/main/src/XactJobs.Tests/SqliteRetryTests.cs

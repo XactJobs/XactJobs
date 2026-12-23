@@ -4,7 +4,7 @@ description: Notes per database, from versions and providers to isolation levels
 ---
 
 XactJobs supports SQL Server, PostgreSQL, MySQL, Oracle and SQLite, with the EF Core version of your .NET: EF Core 8 on
-.NET 8, 9 on .NET 9, 10 on .NET 10, and 11 on .NET 11. Your database provider has to support that version. On .NET 11, MySQL and Oracle have no EF Core 11 provider yet (MySQL's official provider only has a preview, built against an EF Core 11 preview): use .NET 10 for them until their providers support EF Core 11. The core is tested on all five databases, with an integration test suite running against
+.NET 8, 9 on .NET 9, 10 on .NET 10, and 11 on .NET 11. Your database provider has to support that version. On .NET 11, MySQL has no EF Core 11 provider yet (the official one only has a preview, built against an EF Core 11 preview): use .NET 10 for it until its provider supports EF Core 11. The core is tested on all five databases, with an integration test suite running against
 each one (SQLite in-process, the others in containers).
 
 | Database | XactJobs' tables | Install script |

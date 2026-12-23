@@ -30,7 +30,7 @@ dotnet build src/XactJobs.Tests/XactJobs.Tests.csproj
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName!~XactJobs.Tests.Databases&FullyQualifiedName!~XactJobs.Tests.Postgres"
 dotnet test -f net9.0 src/XactJobs.UI.Tests/XactJobs.UI.Tests.csproj
 
-# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net8.0 and net9.0), SqlServer, Oracle (not net11.0)
+# then one database: Postgres16, Postgres17, Postgres18, OfficialMySql (not net11.0), PomeloMySql (net8.0 and net9.0), SqlServer, Oracle
 dotnet test --no-build -f net9.0 src/XactJobs.Tests/XactJobs.Tests.csproj --filter "FullyQualifiedName~XactJobs.Tests.Databases.SqlServer"
 
 # and the PostgreSQL-only tests of one version
