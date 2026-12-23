@@ -176,7 +176,8 @@ public sealed class PeriodicStateScenarios(Action<DbContextOptionsBuilder> confi
 
         await host.StartAsync();
 
-        await WaitForAsync(() => _log.SeenBy("one-off").Count == 1, "the one-off job");
+        // the row is saved after the job's method returns, so not when the job has logged
+        await WaitForHistoryAsync(host, null, rows => rows.Count == 1);
 
         Assert.Equal("periodic job: (none), state: (none), set: InvalidOperationException", _log.SeenBy("one-off")[0]);
 
@@ -299,34 +300,22 @@ public sealed class PeriodicStateScenarios(Action<DbContextOptionsBuilder> confi
     }
 
     /// <summary>
-    /// The history rows of a periodic job, in the order they were processed.
+    /// The history rows of a periodic job, or of the one-off jobs (null), in the order they were processed.
     /// </summary>
-    private static async Task<List<XactJobHistory>> HistoryOfAsync(IHost host, string id)
+    private static async Task<List<XactJobHistory>> HistoryOfAsync(IHost host, string? id)
     {
         var rows = await WithDbAsync(host, db => db.JobHistory.AsNoTracking().Where(h => h.PeriodicJobId == id).ToListAsync());
 
         return rows.OrderBy(h => h.ProcessedAt).ThenBy(h => h.Id).ToList();
     }
 
-    private static async Task WaitForHistoryAsync(IHost host, string id, Func<List<XactJobHistory>, bool> isDone)
+    private static async Task WaitForHistoryAsync(IHost host, string? id, Func<List<XactJobHistory>, bool> isDone)
     {
         var deadline = DateTime.UtcNow + WaitTimeout;
 
         while (!isDone(await HistoryOfAsync(host, id)))
         {
             Assert.True(DateTime.UtcNow < deadline, $"Timed out waiting for the history of '{id}'");
-
-            await Task.Delay(50);
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition, string description)
-    {
-        var deadline = DateTime.UtcNow + WaitTimeout;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"Timed out waiting for {description}");
 
             await Task.Delay(50);
         }
