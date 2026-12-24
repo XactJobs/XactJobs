@@ -2,9 +2,8 @@
 
 ## Supported Versions
 
-Security fixes go into the latest release. Before 1.0, that's the latest minor version: upgrade to it to get a fix
-(see [Upgrading](https://xactjobs.com/docs/upgrading/)). After 1.0, the latest minor version of each supported major
-version gets them.
+Security fixes go into the latest minor version of each supported major version, which is 1.x now: upgrade to it to get
+a fix (see [Upgrading](https://xactjobs.com/docs/upgrading/)). The versions before 1.0 don't get any.
 
 ## Reporting a Vulnerability
 

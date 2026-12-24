@@ -126,7 +126,7 @@ const features = [
   {
     icon: 'db' as const,
     title: 'Five databases, no extra server',
-    text: 'SQL Server, PostgreSQL, MySQL, Oracle and SQLite, on .NET 8, 9 and 10. The jobs live in your database, the workers in your app.',
+    text: 'SQL Server, PostgreSQL, MySQL, Oracle and SQLite, on .NET 8, 9, 10 and 11. The jobs live in your database, the workers in your app.',
     href: docs('databases'),
   },
 ];
@@ -160,7 +160,7 @@ const shots = [
       <div>
         <ul class="hero-meta" aria-label="At a glance">
           <li>EF Core</li>
-          <li>.NET 8, 9 and 10</li>
+          <li>.NET 8, 9, 10 and 11</li>
           <li>Open source, MIT</li>
         </ul>
         <h1>Background jobs that <span class="accent">commit with your data</span></h1>
@@ -305,15 +305,14 @@ const shots = [
           <a class="link" href={docs('throughput')}>The benchmark, to run on your machine</a>
         </div>
         <div class="panel status">
-          <h3>Status: pre-1.0</h3>
+          <h3>Status: stable</h3>
           <p>
             The core is tested on all five databases, with an integration test suite running against each one (SQLite in-process, the
             others in containers): transactional enqueue, picking up jobs with leases, retries, batches and continuations, and periodic jobs.
           </p>
           <ul>
-            <li><strong>The API can still change</strong> between minor versions (0.x). Breaking changes are listed in the release notes, with how to migrate.</li>
+            <li><strong>The API follows <a href={`${docs('upgrading')}#versions`}>semantic versioning</a></strong>: only a major version may break it, and jobs already in your database keep running.</li>
             <li><strong>Schema changes ship as SQL scripts</strong>, one per version and database. Existing data is always kept.</li>
-            <li><strong>1.0 freezes the API and the schema</strong> under semantic versioning.</li>
           </ul>
           <p>
             Feedback and issue reports are very welcome, especially from production use. XactJobs was started in 2025, and written without

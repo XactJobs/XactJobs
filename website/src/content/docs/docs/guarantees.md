@@ -55,8 +55,6 @@ PostgreSQL 16, 17 and 18, SQL Server, MySQL (both EF providers), Oracle and SQLi
 - **Scheduling is cron and one-off times.** Cron with seconds, time zones, `L`/`W`/`#`, and [exclusions](../periodic-jobs/#exclusions);
   not Quartz's calendar intervals, daily windows or misfire policies.
 - **No priorities within a queue.** Use the priority queue or isolated queues, each with its own workers.
-- **Before 1.0, the API can still change** between minor versions. Breaking changes are listed in the
-  [release notes](https://github.com/XactJobs/XactJobs/releases) and in [Upgrading](../upgrading/), with how to migrate.
 
 ## Supported versions
 
