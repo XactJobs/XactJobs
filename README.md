@@ -701,7 +701,7 @@ app.UseAuthorization();
 app.MapXactJobsUI();       // maps the pages (Razor Pages), the API, and the dashboard's scripts and styles
 ```
 
-The dashboard's scripts, styles and fonts (Bootstrap, Bootstrap Icons, Chart.js and htmx) are embedded in the package, and `MapXactJobsUI` serves them
+The dashboard's scripts, styles and fonts (Bootstrap, Bootstrap Icons, Chart.js, htmx and Inter) are embedded in the package, and `MapXactJobsUI` serves them
 under the dashboard's path, with the same access as the pages. So the dashboard works without internet access, without the static files middleware,
 and in any environment, whether the application is published or not.
 
@@ -1106,7 +1106,8 @@ Versions before 0.3.0 were licensed under the LGPL-3.0-or-later.
   **Spring Framework**'s `CronSequenceGenerator`, licensed under the **Apache License 2.0**, copyright the original author or authors.
 
 - The dashboard (`XactJobs.UI`) includes [Bootstrap](https://getbootstrap.com) 5.3.3, [Bootstrap Icons](https://icons.getbootstrap.com) 1.11.3,
-  [Chart.js](https://www.chartjs.org) 4.4.1 and [htmx](https://htmx.org) 1.9.10, each licensed under the **MIT License**.
+  [Chart.js](https://www.chartjs.org) 4.4.1 and [htmx](https://htmx.org) 1.9.10, each licensed under the **MIT License**,
+  and the [Inter](https://rsms.me/inter/) font, licensed under the **SIL Open Font License 1.1**.
   Their license texts are next to them, in [Assets/lib](https://github.com/XactJobs/XactJobs/tree/main/src/XactJobs.UI/Assets/lib).
 
 ## License Texts

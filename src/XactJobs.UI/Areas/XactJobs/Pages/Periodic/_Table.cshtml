@@ -36,9 +36,9 @@ else
                                     </div>
                                 }
                             </td>
-                            <td title="@job.TypeName">@job.DisplayTypeName</td>
+                            <td class="xj-type" title="@job.TypeName">@job.DisplayTypeName</td>
                             <td><code title="@job.MethodName">@job.DisplayMethodName</code></td>
-                            <td><span class="badge bg-secondary">@job.DisplayQueue</span></td>
+                            <td><span class="xj-queue">@job.DisplayQueue</span></td>
                             <td class="text-nowrap">
                                 <code>@job.CronExpression</code>
                                 <div class="small text-muted">@(job.TimeZone ?? "UTC")</div>
@@ -51,18 +51,18 @@ else
                             <td>
                                 @if (job.IsActive)
                                 {
-                                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> Active</span>
+                                    <span class="xj-status xj-ok">Active</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary"><i class="bi bi-pause-circle"></i> Paused</span>
+                                    <span class="xj-status">Paused</span>
                                 }
                                 @if (job.IsRunning)
                                 {
-                                    <span class="badge bg-warning text-dark"><i class="bi bi-play-circle"></i> Running</span>
+                                    <span class="xj-status xj-warn xj-live">Running</span>
                                 }
                             </td>
-                            <td>
+                            <td class="xj-when">
                                 @if (job.IsRunning)
                                 {
                                     <span class="text-muted">Running</span>
@@ -79,7 +79,7 @@ else
                             <td class="text-nowrap">
                                 @if (job.IsActive)
                                 {
-                                    <button class="btn btn-sm btn-outline-warning me-1"
+                                    <button class="btn btn-sm xj-action"
                                             hx-post="@Model.PeriodicApiUrl(job, "/pause")"
                                             hx-swap="none"
                                             title="Pause: no more runs until it's resumed">
@@ -88,7 +88,7 @@ else
                                 }
                                 else
                                 {
-                                    <button class="btn btn-sm btn-outline-success me-1"
+                                    <button class="btn btn-sm xj-action"
                                             hx-post="@Model.PeriodicApiUrl(job, "/resume")"
                                             hx-swap="none"
                                             title="Resume">
@@ -101,14 +101,14 @@ else
                                         : null;
                                 }
                                 <span class="d-inline-block" tabindex="0" title="@(triggerBlocked ?? "Run now, instead of the next scheduled run")">
-                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                    <button class="btn btn-sm xj-action"
                                             hx-post="@Model.PeriodicApiUrl(job, "/trigger")"
                                             hx-swap="none"
                                             disabled="@(triggerBlocked != null)">
                                         <i class="bi bi-lightning"></i>
                                     </button>
                                 </span>
-                                <button class="btn btn-sm btn-outline-danger"
+                                <button class="btn btn-sm xj-action xj-action-danger"
                                         hx-delete="@Model.PeriodicApiUrl(job, "")"
                                         hx-confirm="Delete the periodic job '@job.Id'? If it's defined in code (WithPeriodicJob or JobEnsurePeriodic), it's added again when the application starts. Use Pause to stop it for good."
                                         hx-swap="none"

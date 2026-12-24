@@ -41,21 +41,21 @@ else
                             <td>
                                 @if (batch.AwaitingContinuations > 0)
                                 {
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis border"><i class="bi bi-hourglass"></i> @batch.AwaitingContinuations waiting</span>
+                                    <span class="xj-status">@batch.AwaitingContinuations waiting</span>
                                 }
                                 else
                                 {
                                     <span class="text-muted">-</span>
                                 }
                             </td>
-                            <td>
+                            <td class="xj-when">
                                 @if (Model.State == BatchState.Finished)
                                 {
                                     @XactJobsPageModel.Time(batch.LastProcessedAt)
                                 }
                                 else if (batch.RunningJobs > 0)
                                 {
-                                    <span class="badge bg-warning text-dark"><i class="bi bi-play-circle"></i> @batch.RunningJobs running</span>
+                                    <span class="xj-status xj-warn xj-live">@batch.RunningJobs running</span>
                                 }
                                 else if (batch.NextRunAt != null)
                                 {

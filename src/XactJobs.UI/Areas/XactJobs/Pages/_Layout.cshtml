@@ -10,6 +10,12 @@
 
     // the menu keeps the filters, from page to page (FilterLinks)
     string Link(string path) => XactJobs.UI.Pages.FilterLinks.Url(basePath + path, Context.Request);
+
+    // the menu's item of the current page
+    var current = (Context.Request.PathBase + Context.Request.Path).Value!.TrimEnd('/');
+    bool IsCurrent(string path) => path == "" ? current.Equals(basePath, StringComparison.OrdinalIgnoreCase)
+        : current.StartsWith(basePath + path, StringComparison.OrdinalIgnoreCase)
+            || path == "/batches" && current.StartsWith(basePath + "/batch/", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -28,7 +34,7 @@
     <link href="@Url.Content("~" + Assets.Path("css/xactjobs.css"))" rel="stylesheet" />
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <nav class="navbar navbar-expand-lg xj-navbar">
         <div class="container-fluid">
             <a class="navbar-brand" href="@Link("")">
                 <i class="bi bi-gear-wide-connected me-2"></i>@Options.DashboardTitle
@@ -39,22 +45,22 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav">
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("")"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("") ? "page" : null)" href="@Link("")"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("/scheduled")"><i class="bi bi-clock me-1"></i>Scheduled</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("/scheduled") ? "page" : null)" href="@Link("/scheduled")"><i class="bi bi-clock me-1"></i>Scheduled</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("/history/succeeded")"><i class="bi bi-check-circle me-1"></i>Succeeded</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("/history/succeeded") ? "page" : null)" href="@Link("/history/succeeded")"><i class="bi bi-check-circle me-1"></i>Succeeded</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("/history/failed")"><i class="bi bi-x-circle me-1"></i>Failed</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("/history/failed") ? "page" : null)" href="@Link("/history/failed")"><i class="bi bi-x-circle me-1"></i>Failed</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("/batches")"><i class="bi bi-collection me-1"></i>Batches</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("/batches") ? "page" : null)" href="@Link("/batches")"><i class="bi bi-collection me-1"></i>Batches</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="@Link("/periodic")"><i class="bi bi-arrow-repeat me-1"></i>Periodic</a>
+                        <a class="nav-link" aria-current="@(IsCurrent("/periodic") ? "page" : null)" href="@Link("/periodic")"><i class="bi bi-arrow-repeat me-1"></i>Periodic</a>
                     </li>
                 </ul>
                 <ul class="navbar-nav ms-auto">
@@ -73,7 +79,7 @@
         </div>
     </nav>
 
-    <main class="container-fluid py-4">
+    <main class="container-fluid xj-main">
         @RenderBody()
     </main>
 
@@ -83,11 +89,11 @@
     <div class="modal fade" id="xj-error-modal" tabindex="-1">
         <div class="modal-dialog modal-xl">
             <div class="modal-content">
-                <div class="modal-header bg-danger text-white">
+                <div class="modal-header xj-modal-error">
                     <h5 class="modal-title">
                         <i class="bi bi-exclamation-triangle me-2"></i>Details - Job #<span data-xj-field="id"></span>
                     </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <h6>Message</h6>
@@ -98,7 +104,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>

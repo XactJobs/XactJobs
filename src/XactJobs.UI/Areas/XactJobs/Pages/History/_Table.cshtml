@@ -38,13 +38,13 @@ else
                     @foreach (var job in Model.Jobs.Items)
                     {
                         <tr>
-                            <td><code>@job.Id</code></td>
-                            <td title="@job.TypeName">@job.DisplayTypeName</td>
+                            <td class="xj-id"><code>@job.Id</code></td>
+                            <td class="xj-type" title="@job.TypeName">@job.DisplayTypeName</td>
                             <td>
                                 <code title="@job.MethodName">@job.DisplayMethodName</code>
                                 @if (job.PeriodicJobId != null)
                                 {
-                                    <span class="badge bg-body-secondary text-body-emphasis border" title="Run of the periodic job '@job.PeriodicJobId'">
+                                    <span class="xj-chip" title="Run of the periodic job '@job.PeriodicJobId'">
                                         <i class="bi bi-arrow-repeat"></i> @job.PeriodicJobId
                                     </span>
                                 }
@@ -53,18 +53,18 @@ else
                                          model="new BatchBadgesModel(Model, job.BatchId, job.AwaitsBatchId, job.DisplayCondition)" />
                                 <partial name="~/Areas/XactJobs/Pages/Partials/_HostsBadge.cshtml" model="new HostsBadgeModel(job.HostsAllowed, job.HostsForbidden)" />
                             </td>
-                            <td><span class="badge bg-secondary">@job.DisplayQueue</span></td>
+                            <td><span class="xj-queue">@job.DisplayQueue</span></td>
                             <td>
                                 @XactJobsPageModel.Time(job.ScheduledAt)
                                 @XactJobsPageModel.OriginalTime(job.OriginallyScheduledAt)
                             </td>
-                            <td>@XactJobsPageModel.Time(job.ProcessedAt)</td>
+                            <td class="xj-when">@XactJobsPageModel.Time(job.ProcessedAt)</td>
                             @if (Model.ShowsErrors)
                             {
                                 <td>
                                     @if (job.ErrorCount > 0)
                                     {
-                                        <span class="badge bg-danger">@job.ErrorCount</span>
+                                        <span class="xj-num text-danger">@job.ErrorCount</span>
                                     }
                                     else
                                     {
@@ -74,14 +74,13 @@ else
                                 <td>
                                     @if (!string.IsNullOrEmpty(job.ErrorMessage))
                                     {
-                                        <button class="btn btn-sm btn-link text-danger p-0 text-start"
+                                        <button class="btn btn-link xj-error text-danger"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#xj-error-modal"
                                                 data-job-id="@job.Id"
                                                 data-error-message="@job.ErrorMessage"
                                                 data-error-stack="@job.ErrorStackTrace"
                                                 title="View error details">
-                                            <i class="bi bi-exclamation-triangle me-1"></i>
                                             @(job.ErrorMessage.Length > 80 ? job.ErrorMessage[..80] + "..." : job.ErrorMessage)
                                         </button>
                                     }

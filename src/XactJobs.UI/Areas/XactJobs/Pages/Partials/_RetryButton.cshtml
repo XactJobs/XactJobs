@@ -10,14 +10,14 @@
 @if (job.IsRetryableStatus && job.HasState)
 {
     <span class="d-inline-block" tabindex="0" title="A run of a periodic job with a state can't be retried: it would run as a one-off job, without its state">
-        <button class="btn btn-sm btn-outline-warning text-nowrap" disabled>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap" disabled>
             <i class="bi bi-arrow-counterclockwise"></i> Retry
         </button>
     </span>
 }
 else if (job.CanRetry)
 {
-    <button class="btn btn-sm btn-outline-warning text-nowrap"
+    <button class="btn btn-sm btn-outline-secondary text-nowrap"
             hx-post="@Model.Owner.ApiUrl($"/history/{job.Id}/retry")"
             hx-confirm="@confirm"
             hx-swap="none"
