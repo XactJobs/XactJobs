@@ -264,6 +264,7 @@ XactJobs is a .NET library for background job processing with full database tran
 ### Shutdown
 
 - Once the stopping token (or a job's token) is cancelled, an exception counts as that cancellation, not only an `OperationCanceledException`: SqlClient throws a `SqlException` ("Operation cancelled by user") for a cancelled command. So a stop doesn't log errors (the poll loop, the lease timer, the cron scheduler), and a job cancelled by it runs again without a failed attempt, unless it threw `XactJobCancelException`. `SqliteShutdownCancellationTests` simulates such a provider
+- A provider's callback on the token can throw too (MySql.Data's does, if the token is cancelled during the TLS handshake of a new connection), and .NET throws it to whoever cancels. What the shutdown cancels goes through `Internal/CancellationExtensions` (`CancelAndLogAsync`; the hosted services' `StopAsync` catches the stopping token's): a warning, and the shutdown goes on, so the leases are cleared and the host's `StopAsync` doesn't throw. Not our timeouts (`new CancellationTokenSource(timeout)`): there it's unhandled on a timer's thread and ends the process, as MySql.Data's own connection timeout does in the same handshake, with or without XactJobs. The same tests (`callbackThrows`)
 
 ### Metrics and Logs
 

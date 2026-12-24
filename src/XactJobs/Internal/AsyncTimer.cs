@@ -58,7 +58,7 @@ namespace XactJobs.Internal
             if (_cts == null)
                 return;
 
-            await _cts.CancelAsync().ConfigureAwait(false);
+            await _cts.CancelAndLogAsync(_logger).ConfigureAwait(false);
 
             try
             {

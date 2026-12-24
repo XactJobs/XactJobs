@@ -73,6 +73,23 @@ namespace XactJobs.DependencyInjection
             _runnerTasks.Clear();
         }
 
+        /// <summary>
+        /// Stopping cancels the stopping token, and what its callbacks throw comes out of the base's StopAsync, once the workers have
+        /// stopped: see <see cref="CancellationExtensions"/>.
+        /// </summary>
+        public override async Task StopAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await base.StopAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (AggregateException ex)
+            {
+                _logger.LogThrowingCallback(ex);
+            }
+        }
+
         private void StartRunners(string queueName, XactJobsOptionsBase<TDbContext> options, CancellationToken stoppingToken)
         {
             foreach (var initialDelayMs in GetInitialDelaysMs(options.PollingIntervalInSeconds, options.WorkerCount, Random.Shared))
