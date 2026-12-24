@@ -19,42 +19,42 @@
                 @foreach (var job in Model.Jobs)
                 {
                     <tr>
-                        <td><code>@job.Id</code></td>
-                        <td title="@job.TypeName">@job.DisplayTypeName</td>
+                        <td class="xj-id"><code>@job.Id</code></td>
+                        <td class="xj-type" title="@job.TypeName">@job.DisplayTypeName</td>
                         <td>
                             <code title="@job.MethodName">@job.DisplayMethodName</code>
                             <partial name="~/Areas/XactJobs/Pages/Partials/_BatchBadges.cshtml"
                                      model="new BatchBadgesModel(Model.Owner, job.BatchId, job.AwaitsBatchId, job.DisplayCondition, Model.CurrentBatchId)" />
                         </td>
-                        <td><span class="badge bg-secondary">@job.DisplayQueue</span></td>
+                        <td><span class="xj-queue">@job.DisplayQueue</span></td>
                         <td>
                             @switch (job.Status)
                             {
                                 case XactJobStatus.Completed:
-                                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> Succeeded</span>
+                                    <span class="xj-status xj-ok">Succeeded</span>
                                     break;
                                 case XactJobStatus.Failed:
-                                    <span class="badge bg-warning text-dark" title="A failed attempt, the job was scheduled to run again"><i class="bi bi-arrow-repeat"></i> Retried</span>
+                                    <span class="xj-status xj-warn" title="A failed attempt, the job was scheduled to run again">Retried</span>
                                     break;
                                 case XactJobStatus.Cancelled when job.ErrorStackTrace != null:
-                                    <span class="badge bg-danger"><i class="bi bi-x-circle"></i> Failed</span>
+                                    <span class="xj-status xj-bad">Failed</span>
                                     break;
                                 case XactJobStatus.Cancelled:
-                                    <span class="badge bg-secondary"><i class="bi bi-slash-circle"></i> Cancelled</span>
+                                    <span class="xj-status">Cancelled</span>
                                     break;
                                 case XactJobStatus.Skipped:
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis border"><i class="bi bi-skip-forward-circle"></i> Skipped</span>
+                                    <span class="xj-status">Skipped</span>
                                     break;
                                 default:
-                                    <span class="badge bg-body-secondary text-body-emphasis border">@job.Status</span>
+                                    <span class="xj-chip">@job.Status</span>
                                     break;
                             }
                         </td>
-                        <td>@XactJobsPageModel.Time(job.ProcessedAt)</td>
+                        <td class="xj-when">@XactJobsPageModel.Time(job.ProcessedAt)</td>
                         <td>
                             @if (!string.IsNullOrEmpty(job.ErrorMessage))
                             {
-                                <button class="btn btn-sm btn-link @(job.Status == XactJobStatus.Skipped ? "text-muted" : "text-danger") p-0 text-start"
+                                <button class="btn btn-link xj-error @(job.Status == XactJobStatus.Skipped ? "text-muted" : "text-danger")"
                                         data-bs-toggle="modal"
                                         data-bs-target="#xj-error-modal"
                                         data-job-id="@job.Id"

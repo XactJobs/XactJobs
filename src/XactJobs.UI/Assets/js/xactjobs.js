@@ -81,8 +81,42 @@ document.addEventListener('DOMContentLoaded', function () {
 function xactJobsLocalizeTimes(root) {
     root.querySelectorAll('time[datetime]').forEach(function (el) {
         const date = new Date(el.getAttribute('datetime'));
-        if (!isNaN(date)) el.textContent = date.toLocaleString();
+        if (isNaN(date)) return;
+
+        el.textContent = xactJobsShortTime(date);
+        if (!el.dataset.utc) el.dataset.utc = el.title;
+        el.title = date.toLocaleString() + (el.dataset.utc ? ' (' + el.dataset.utc + ')' : '');
+
+        // how long ago, or in how long, next to a table's main time
+        if (el.parentElement && el.parentElement.classList.contains('xj-when')) {
+            const ago = document.createElement('span');
+            ago.className = 'xj-ago';
+            ago.textContent = xactJobsRelativeTime(date);
+            el.appendChild(ago);
+        }
     });
+}
+
+// Today's times without the date, and the others with it; the whole time is in the tooltip
+function xactJobsShortTime(date) {
+    const now = new Date();
+    const time = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
+    if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString([], time);
+
+    const day = { day: 'numeric', month: 'short' };
+    if (date.getFullYear() !== now.getFullYear()) day.year = 'numeric';
+    return date.toLocaleDateString([], day) + ', ' + date.toLocaleTimeString([], time);
+}
+
+const xactJobsRelativeFormat = new Intl.RelativeTimeFormat('en', { style: 'narrow' });
+
+function xactJobsRelativeTime(date) {
+    const seconds = Math.round((date - Date.now()) / 1000);
+    const size = Math.abs(seconds);
+    if (size < 60) return xactJobsRelativeFormat.format(seconds, 'second');
+    if (size < 3600) return xactJobsRelativeFormat.format(Math.trunc(seconds / 60), 'minute');
+    if (size < 86400) return xactJobsRelativeFormat.format(Math.trunc(seconds / 3600), 'hour');
+    return xactJobsRelativeFormat.format(Math.trunc(seconds / 86400), 'day');
 }
 
 // right after htmx swaps content in, before the browser paints it: htmx.onLoad alone runs after the settle delay, so a refreshed
@@ -141,6 +175,13 @@ function xactJobsShowThemeChoice() {
     });
 }
 
+// A dataset's fill, from a CSS variable, and the gap between the stacked parts, in the card's color
+function xactJobsChartColors(variable) {
+    const style = getComputedStyle(document.documentElement);
+    const fill = style.getPropertyValue(variable).trim();
+    return { xjColor: variable, backgroundColor: fill, hoverBackgroundColor: fill, borderColor: style.getPropertyValue('--xj-surface').trim() };
+}
+
 // The charts' text and grid lines take the theme's colors: as defaults for the charts the page creates, and set on the ones it
 // already has when the theme changes
 function xactJobsApplyChartTheme() {
@@ -151,9 +192,13 @@ function xactJobsApplyChartTheme() {
     const grid = style.getPropertyValue('--bs-border-color-translucent').trim();
 
     Chart.defaults.color = text;
+    Chart.defaults.font.family = getComputedStyle(document.body || document.documentElement).fontFamily;
     Chart.defaults.borderColor = grid;
 
     Object.values(Chart.instances).forEach(function (chart) {
+        chart.data.datasets.forEach(function (dataset) {
+            if (dataset.xjColor) Object.assign(dataset, xactJobsChartColors(dataset.xjColor));
+        });
         chart.options.color = text;
         chart.options.borderColor = grid;
         Object.values(chart.options.scales || {}).forEach(function (scale) {

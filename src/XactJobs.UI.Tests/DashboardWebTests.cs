@@ -221,6 +221,7 @@ public partial class DashboardWebTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.OK, font.StatusCode);
         Assert.Equal("font/woff2", font.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/XactJobs/assets/lib/inter/inter-latin-wght-normal.woff2")).StatusCode);
         Assert.Equal("no-cache", font.Headers.CacheControl?.ToString());
 
         using var conditional = new HttpRequestMessage(HttpMethod.Get, "/XactJobs/assets/lib/bootstrap-icons/fonts/bootstrap-icons.woff2");
@@ -251,6 +252,23 @@ public partial class DashboardWebTests : IAsyncDisposable
         {
             Assert.Contains($"data-xj-theme=\"{choice}\"", html);
         }
+    }
+
+    [Theory]
+    [InlineData("/XactJobs", "Dashboard")]
+    [InlineData("/XactJobs/scheduled", "Scheduled")]
+    [InlineData("/XactJobs/history/failed", "Failed")]
+    [InlineData("/XactJobs/batches", "Batches")]
+    [InlineData("/XactJobs/batch/3f2a6c1e-0000-4000-8000-000000000001", "Batches")]
+    [InlineData("/XactJobs/periodic?queue=emails", "Periodic")]
+    public async Task Menu_MarksOnlyTheCurrentPage(string url, string title)
+    {
+        var client = await StartAsync(o => o.AllowAnonymous());
+
+        var html = await client.GetStringAsync(url);
+
+        var current = Assert.Single(Regex.Matches(html, @"<a[^>]*aria-current=""page""[^>]*>(?:<i[^>]*></i>)?([^<]*)</a>"));
+        Assert.Equal(title, current.Groups[1].Value.Trim());
     }
 
     [Fact]
