@@ -1,28 +1,10 @@
 # Roadmap
 
 XactJobs is feature complete for what it sets out to do: background jobs for EF Core that commit in the same
-transaction as your data, in your own database. What's left before 1.0 is making the API a promise.
+transaction as your data, in your own database. Since 1.0.0 its API is a promise. What each version added is in the
+[release notes](https://github.com/XactJobs/XactJobs/releases).
 
-## Next
-
-- **1.0.0-rc1**: the API of 0.9.0, without the types that were public by mistake. The public API is tracked in
-  the repository, so any change to it shows in a pull request, and the packages are validated against the previous
-  release. A release candidate is for trying in your apps: the API only changes for what you report.
-- **1.0.0-rc2**: the same API, with combined exclusions for periodic jobs (`MON-FRI+00:00-05:00`) and a fix
-  for workers that could leave run slots idle during a backlog.
-- **1.0.0-rc3**: a worker gate (`WithWorkerGate<T>()`), so that the app decides at run time whether a node's
-  workers may claim jobs, e.g. a machine marked inactive in its database.
-- **1.0.0-rc4**: rolling deployments (a node puts back the jobs it doesn't have yet, for a newer node to run),
-  and a dashboard for large tables: one queue or a period at a time, paged from the last row seen, and a search.
-- **1.0.0-rc5**: the dashboard's filters in the URL, and job methods that gained a parameter with a default still
-  run the jobs stored before it.
-- **1.0.0-rc6**: .NET 11 with EF Core 11, and a notifier (`XactJobsNotifier`) that wakes the workers, also in
-  other processes through your own channel, in place of `QuickPoll`. Saves outside a transaction throw by default.
-- **1.0.0-rc7**, now: jobs that run only on some hosts, or never on some (`OnHosts`, `NotOnHosts`, `WithHostId`),
-  also periodic jobs. A schema change, with its script.
-- **1.0.0**: once the release candidate has had real use.
-
-## After 1.0
+## Versions
 
 [Semantic versioning](https://semver.org/) ([Versions](https://xactjobs.com/docs/upgrading/#versions) has the details):
 

@@ -41,9 +41,9 @@ export function toPlainMarkdown(doc: Doc): string {
 
 export const intro = `# XactJobs
 
-> Background jobs for EF Core that commit in the same transaction as your data, on SQL Server, PostgreSQL, MySQL, Oracle and SQLite (.NET 8, 9 and 10). A job enqueued with JobEnqueue is a row saved by your own SaveChanges: it runs only if your transaction commits. The worker saves a job's database changes in the transaction that completes it, so they happen exactly once.
+> Background jobs for EF Core that commit in the same transaction as your data, on SQL Server, PostgreSQL, MySQL, Oracle and SQLite (.NET 8, 9, 10 and 11). A job enqueued with JobEnqueue is a row saved by your own SaveChanges: it runs only if your transaction commits. The worker saves a job's database changes in the transaction that completes it, so they happen exactly once.
 
-XactJobs is pre-1.0: the API can still change between minor versions. Source: ${GITHUB_URL}`;
+XactJobs is stable and follows semantic versioning: only a major version may break the API. Source: ${GITHUB_URL}`;
 
 export const textResponse = (text: string) =>
   new Response(text + '\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

@@ -34,14 +34,14 @@ The public API is the public types and members of `XactJobs` and `XactJobs.UI`. 
 change to the API shows in its pull request. Each package is also compared with the previous release when it's built: a removed or
 changed API fails the build, unless it's an intended break listed with the project. Log messages and metric names don't change in a minor version either.
 
-Until 1.0, the API can still change between minor versions (0.x). Breaking changes are listed in the
-[release notes](https://github.com/XactJobs/XactJobs/releases), with how to migrate.
+Before 1.0, the API could change between minor versions (0.x). Those changes are in the notes below and in the
+[release notes](https://github.com/XactJobs/XactJobs/releases).
 
 ## v1.0.0
 
 Run the script first: it adds the columns for the [hosts](../queues-and-polling/#hosts) a job may run on, or not, to the job, history
 and periodic tables. Give jobs hosts (`OnHosts`, `NotOnHosts`) only once all the workers run v1.0.0: a worker of an older version
-ignores them, and claims the jobs on any host.
+ignores them, and claims the jobs on any host. If you ran the script for 1.0.0-rc7, don't run it again: it's the same one.
 
 Types that were public by mistake are internal: the SQL dialects (`XactJobs.Internal.SqlDialects`), the entity
 configurations (`XactJobs.EntityConfigurations.XactJob*EntityConfiguration`; `ApplyXactJobsConfigurations` applies them), the cron
