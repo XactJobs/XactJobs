@@ -12,7 +12,9 @@ namespace XactJobs.Tests;
 /// <summary>
 /// A command cancelled by the shutdown doesn't always throw an OperationCanceledException: SqlClient throws a SqlException
 /// ("Operation cancelled by user"). Here a job and an interceptor throw like that once their token is cancelled, and the shutdown
-/// must neither log an error nor count a failed attempt.
+/// must neither log an error nor count a failed attempt. MySql.Data also throws from the callback it registers on the token, if it's
+/// cancelled during the TLS handshake of a new connection, and .NET passes that on to whoever cancels: the shutdown must go on
+/// (callbackThrows).
 /// </summary>
 public class SqliteShutdownCancellationTests : IAsyncLifetime
 {
@@ -41,9 +43,13 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
         await _memoryConnection.DisposeAsync();
     }
 
-    [Fact]
-    public async Task JobCancelledByShutdown_ThrowingAProviderException_RunsAgainWithoutAFailedAttempt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task JobCancelledByShutdown_ThrowingAProviderException_RunsAgainWithoutAFailedAttempt(bool callbackThrows)
     {
+        _cancellation.CallbackThrows = callbackThrows;
+
         await CreateHostAsync(options => options.WithWorkerCount(1).WithShutdownTimeout(0));
 
         var jobId = await WithDbAsync(async db =>
@@ -61,8 +67,7 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
 
         await _host.StopAsync();
 
-        Assert.True(_cancellation.Threw);
-        Assert.Empty(_logs.Errors);
+        AssertCancelledWithoutErrors(callbackThrows);
 
         // not a failed attempt: that would be in the history, with a retry in place of the job
         Assert.Empty(await WithDbAsync(db => db.JobHistory.ToListAsync()));
@@ -73,9 +78,13 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
         Assert.Null(job.Leaser);
     }
 
-    [Fact]
-    public async Task ClaimCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClaimCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError(bool callbackThrows)
     {
+        _cancellation.CallbackThrows = callbackThrows;
+
         await CreateHostAsync(options => options.WithWorkerCount(1));
 
         // the claims: of the continuations, and of the due jobs
@@ -87,13 +96,16 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
 
         await _host.StopAsync();
 
-        Assert.True(_cancellation.Threw);
-        Assert.Empty(_logs.Errors);
+        AssertCancelledWithoutErrors(callbackThrows);
     }
 
-    [Fact]
-    public async Task LeaseExtensionCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeaseExtensionCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError(bool callbackThrows)
     {
+        _cancellation.CallbackThrows = callbackThrows;
+
         await CreateHostAsync(options => options.WithWorkerCount(1).WithShutdownTimeout(0).WithLeaseDuration(4));
 
         // extended every 3 seconds, and the test stops right away, before the lease expires and the job could be claimed again
@@ -112,13 +124,19 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
 
         await _host.StopAsync();
 
-        Assert.True(_cancellation.Threw);
-        Assert.Empty(_logs.Errors);
+        AssertCancelledWithoutErrors(callbackThrows);
+
+        // cleared after the timer is stopped, so another worker can run the job right away
+        Assert.Null((await WithDbAsync(db => db.Jobs.AsNoTracking().SingleAsync(j => j.MethodName.Contains(nameof(ProviderLikeJob.WaitUntilCancelledAsync))))).Leaser);
     }
 
-    [Fact]
-    public async Task SchedulerCycleCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SchedulerCycleCancelledByShutdown_ThrowingAProviderException_IsNotLoggedAsAnError(bool callbackThrows)
     {
+        _cancellation.CallbackThrows = callbackThrows;
+
         await CreateHostAsync(options => options.WithWorkerCount(1));
 
         _cancellation.Matches = sql => sql.Contains("xact_jobs_job_periodic");
@@ -129,8 +147,17 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
 
         await _host.StopAsync();
 
+        AssertCancelledWithoutErrors(callbackThrows);
+    }
+
+    private void AssertCancelledWithoutErrors(bool callbackThrows)
+    {
         Assert.True(_cancellation.Threw);
         Assert.Empty(_logs.Errors);
+
+        // what the callback threw is in the log, and nowhere else
+        Assert.Equal(callbackThrows, _cancellation.CallbackThrew);
+        Assert.Equal(callbackThrows ? 1 : 0, _logs.Warnings.Count(w => w.Contains(ProviderLikeCancellation.CallbackError)));
     }
 
     private async Task CreateHostAsync(Action<XactJobsOptionsBuilder<TestDbContext>> configure)
@@ -173,6 +200,9 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
         private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _intercepted;
         private volatile bool _threw;
+        private volatile bool _callbackThrew;
+
+        public const string CallbackError = "I/O error occurred (like MySql.Data's callback)";
 
         public Func<string, bool> Matches { get; set; } = _ => false;
 
@@ -180,8 +210,23 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
 
         public bool Threw => _threw;
 
+        public bool CallbackThrows { get; set; }
+
+        public bool CallbackThrew => _callbackThrew;
+
         public async Task WaitForCancellationAndThrowAsync(CancellationToken cancellationToken)
         {
+            if (CallbackThrows)
+            {
+                // not disposed: the wait below can end, on the cancelling thread, before this callback's turn
+                cancellationToken.Register(() =>
+                {
+                    _callbackThrew = true;
+
+                    throw new IOException(CallbackError);
+                });
+            }
+
             _entered.TrySetResult();
 
             try
@@ -236,30 +281,34 @@ public class SqliteShutdownCancellationTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// XactJobs' errors only: EF logs its own for a failed command, also when it's cancelled.
+    /// XactJobs' errors and warnings only: EF logs its own for a failed command, also when it's cancelled.
     /// </summary>
     private sealed class CapturingLoggerProvider : ILoggerProvider
     {
         private readonly ConcurrentQueue<string> _errors = new();
+        private readonly ConcurrentQueue<string> _warnings = new();
 
         public IReadOnlyCollection<string> Errors => _errors;
 
+        public IReadOnlyCollection<string> Warnings => _warnings;
+
         public ILogger CreateLogger(string categoryName) =>
-            categoryName.StartsWith("XactJobs.", StringComparison.Ordinal) ? new CapturingLogger(_errors) : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            categoryName.StartsWith("XactJobs.", StringComparison.Ordinal) ? new CapturingLogger(_errors, _warnings) : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
         public void Dispose()
         {
         }
 
-        private sealed class CapturingLogger(ConcurrentQueue<string> errors) : ILogger
+        private sealed class CapturingLogger(ConcurrentQueue<string> errors, ConcurrentQueue<string> warnings) : ILogger
         {
             public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
             {
                 if (logLevel >= LogLevel.Error) errors.Enqueue(formatter(state, exception) + " " + exception?.Message);
+                else if (logLevel == LogLevel.Warning) warnings.Enqueue(formatter(state, exception) + " " + exception);
             }
         }
     }

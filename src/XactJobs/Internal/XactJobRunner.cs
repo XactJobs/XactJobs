@@ -357,7 +357,7 @@ namespace XactJobs.Internal
 
             if (finished) return;
 
-            await jobsCts.CancelAsync()
+            await jobsCts.CancelAndLogAsync(_logger)
                 .ConfigureAwait(false);
 
             finished = await WaitForNoRunningJobsAsync(JobCancellationTimeout)
