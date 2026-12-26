@@ -29,7 +29,11 @@ public class CurrentTenant
     public Tenant Value
     {
         get => _value ?? throw new InvalidOperationException("There's no current tenant.");
-        set => _value = value;
+
+        // only once: a DbContext that was already created would stay on the first tenant's database
+        set => _value = _value == null || _value == value
+            ? value
+            : throw new InvalidOperationException($"The current tenant is already {_value.Id}.");
     }
 }
 
@@ -43,7 +47,26 @@ public static class AppServices
 }
 ```
 
-A request sets `CurrentTenant` in the way the app already finds its tenant, e.g. in a middleware that reads the subdomain.
+A request sets `CurrentTenant` in the way the app already finds its tenant, e.g. in a middleware that reads the subdomain. It has to run
+before anything uses the `DbContext`.
+
+### With EF migrations
+
+There's no current tenant when `dotnet ef` runs, so it needs a factory for the `DbContext`:
+
+```csharp
+public class UserDbContextFactory : IDesignTimeDbContextFactory<UserDbContext>
+{
+    public UserDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<UserDbContext>().UseNpgsql().Options);
+}
+```
+
+`dotnet ef migrations add` then works as usual. Apply the migrations to each tenant's database:
+
+```bash
+dotnet ef database update --connection "Host=...;Database=acme"
+```
 
 ## The hosts
 
@@ -51,7 +74,8 @@ A hosted service of the web app creates the tenants' hosts, and starts and stops
 
 ```csharp
 public sealed class TenantJobHosts(
-    IConfiguration configuration, IHostEnvironment environment, ILoggerFactory loggerFactory, PriceCache prices) : IHostedService
+    IConfiguration configuration, IHostEnvironment environment, IOptions<HostOptions> hostOptions, ILoggerFactory loggerFactory,
+    PriceCache prices) : IHostedService
 {
     private readonly Dictionary<string, IHost> _hosts = [];
 
@@ -83,7 +107,8 @@ public sealed class TenantJobHosts(
 
         builder.Configuration.AddConfiguration(configuration);
 
-        // the web app's own instances: its logging, and the singletons the jobs share with it
+        // the web app's own instances: its shutdown timeout, its logging, and the singletons the jobs share with it
+        builder.Services.AddSingleton(hostOptions);
         builder.Services.AddSingleton(loggerFactory);
         builder.Services.AddSingleton(prices);
 
@@ -188,14 +213,15 @@ app.UseAuthorization();
 app.MapGet("/tenants", (TenantJobHosts hosts) => Results.Content(
         string.Concat(hosts.Tenants.Select(t =>
             $"<p><a href=\"/tenants/{Uri.EscapeDataString(t.Id)}/XactJobs\">{WebUtility.HtmlEncode(t.Name)}</a></p>")),
-        "text/html"))
+        "text/html; charset=utf-8"))
     .RequireAuthorization("JobAdmins");
 
 app.MapXactJobsUI();
 ```
 
 The order matters: `UseAuthentication` first, so that its redirect to the login page uses the original path, then the tenant, then
-`UseRouting`.
+`UseRouting`. If the app also sets the tenant of its requests in a middleware, that one has to leave these paths out. And if signing in
+itself reads the tenant's database, set `CurrentTenant` from the path before `UseAuthentication`, and only change the path after it.
 
 **The policy decides who sees which tenant.** With the one above, a user who can open one tenant's dashboard can open them all, which is
 right for the people who run the app. If the tenants' own users get it too, the policy must also check that the user belongs to
