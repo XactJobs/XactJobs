@@ -512,6 +512,11 @@ them; EF migrations use it on their own. On PostgreSQL the name must be lowercas
 On MySQL, Oracle and SQLite there's no schema option: give each app its own database (on Oracle, its own user), which already has its
 own tables.
 
+## A Database per Tenant
+If each tenant of your app has a database of its own, enqueuing works as it is: a job goes to the database of the `DbContext` it's enqueued
+on. To run the jobs, the app starts a small host for each tenant in its own process, each with its own `AddXactJobs`. The code, with the
+dashboard for each tenant, is on the website: [A database per tenant](https://xactjobs.com/docs/tenants/).
+
 # Jobs
 
 A job is simply a public method. It can be either a static or an instance method, but it must be public and:
