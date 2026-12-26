@@ -16,6 +16,7 @@ export const sidebar = [
       { label: 'Periodic jobs', slug: 'docs/periodic-jobs' },
       { label: 'Batches and continuations', slug: 'docs/batches-and-continuations' },
       { label: 'Queues and polling', slug: 'docs/queues-and-polling' },
+      { label: 'A database per tenant', slug: 'docs/tenants' },
       { label: 'Failures, retries and stopping', slug: 'docs/failures-and-retries' },
       { label: 'Job filters and failure handlers', slug: 'docs/filters' },
       { label: 'Idempotent external calls', slug: 'docs/idempotent-external-calls' },
